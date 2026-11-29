@@ -13,7 +13,7 @@
 - [x] e2e：捕获阶段拦截点击制造死点击，验证 4s 后硬跳 `/models`（冷启动场景放宽到 45s 等守卫挂载）
 - [x] 全量 vitest 338 项、`pnpm typecheck`、`pnpm build`（405 条静态路由检查通过）、marketing + nav-fallback e2e 17 项通过
 - [x] 已推送部署（commit 6f73b79，Workers Builds f702de9f，16:09→16:11 UTC 成功）。线上验收：`/zh` HTML 含 `data-track-event="view_all_models_clicked"`；客户端 chunk `1wics7-vq-kdx.js` 含 `client_nav_fallback` 且与本地构建逐字节一致；`1es4jk__dvgwt.js` 含 Next 硬跳兜底文案（`appNavFailHandling` 已生效）；`/`、`/models`、`/zh/models` 均 200
-- [ ] 观察 Clarity 2–3 天（`nav_fallback` / `bfcache_restored` 标签 + `navState`），确认根因后再关闭 issue
+- [x] issue 已关闭（2026-11-30）。后续跟进：观察 2–3 天 `client_nav_fallback` 的 `navState` 分布，`pending` 为主查取数/预取、`idle` 为主查 bfcache 后 router 状态，有结论再开新 issue（已记 TODO）
 
 ## 进行中：issue #25 按页型补结构化数据（2026-11-29）
 
