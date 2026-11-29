@@ -430,6 +430,17 @@ D1_ERROR: Network connection lost.
 - `ctaPrimary`/`ctaSecondary`/`ctaButton` 在 12 个 router/gateway/comparison namespace 里高度重复（"Start free"/"View pricing" 等），理论上可挪进 `common` namespace 去重，但要动全部已上线 namespace、回归面不小于收益，值得单独一个小任务处理
 - 根 layout 的 `NextIntlClientProvider` 未按需 `pick()` 消息子集，导致客户端 hydration payload 包含当前 locale 全部 messages（含无关的 dashboard/admin 内容）——这是本任务开始前就存在的架构特征，本次新增内容只是进一步放大它，不是本次引入的问题，真要收紧需要评估对 ThemeToggle/LanguageSwitcher 等客户端组件的影响，风险跟这批内容页改动不对等
 
+### 结构化数据按页型选用（issue #25）
+
+**背景**：Ahrefs 报 Machine readability 6、"Article missing 81/213"，抽查 `/pricing` 完全没有 JSON-LD；博客文章模板只写 `BlogPosting`。Ahrefs 未导出具体 URL 清单，按站内页型对号入座：只有博客文章是真正的文章页，对比/榜单/落地页继续用 FAQPage / ItemList / Breadcrumb。
+
+**决策**：
+
+- 文章实体统一由 `packages/dashboard/src/lib/json-ld.ts` 的 `buildArticleEntity` 生成（详情页与列表页共用），`@type: ['Article', 'BlogPosting']` 并列——`BlogPosting` 是 `Article` 的子类型，语义等价；部分审计/抓取工具按 `@type` 字面匹配 `Article`，只写子类型会被判缺失。**不要给列表页或营销落地页套 Article**。
+- 定价页用 `Product` + `AggregateOffer`，区间由页面实际展示的单价汇总（`summarizeModelOffers`）：low 取最低输入价（起步价），high 取最高输出价，缓存命中价是条件折扣、不计入起步价；单位与页面一致（USD / 1M tokens），`offerCount` = 展示模型数。
+- **不要用 `SoftwareApplication`/`WebApplication` 承载定价**：Google 要求它必须带 `aggregateRating` 或 `review`，没有真实评分体系时就是逼人伪造（#12 的教训）；`Product` 只需 `name` + `offers` 即可成立，缺评分只会让 Rich Results 给提示、不会要求造假。
+- 任何 `aggregateRating`/`review` 字段都必须有真实来源；没有就整段不输出。
+
 ### MCP server 双 era 升级（2026-07-28 规范）
 
 **背景**：自研 MCP server（`packages/app/src/routes/mcp.ts`）原实现 2025-06-18 协议。2026-07-28 规范是破坏性重写：移除 initialize 握手、完全无状态（版本/capability 走每请求 `_meta` + 头）、新增 `server/discover`、必填头校验、结果带 `resultType`。规范刚发布 10 天，主流第三方客户端（Cursor/Cline 等）大概率还未跟进，纯 2026-07-28 会让现有用户全部断开。

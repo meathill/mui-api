@@ -2,6 +2,17 @@
 
 进行中任务与近期规划。已完成任务的明细见 git log 与对应 GitHub issue 评论，不在此处保留归档。
 
+## 进行中：issue #25 按页型补结构化数据（2026-11-29）
+
+目标：博客文章能被识别为 Article，`/pricing` 有与页型相符且不造假的 JSON-LD。
+
+- [x] `lib/json-ld.ts` 新增 `buildArticleEntity` / `buildPricingOffersEntity` / `summarizeModelOffers`，博客详情页与列表页统一输出 `['Article','BlogPosting']`
+- [x] `/pricing` 注入 `Product` + `AggregateOffer`：价格区间取页面实际展示的输入/输出单价，无评分字段
+- [x] 单测 14 项、全量 vitest 321 项、tsc、`pnpm build`（渲染模式检查 405 静态路由）通过；本地 dev 抽样 en/zh 定价页与博客页 JSON-LD 正确
+- [x] 已推送部署（778b071）。线上抽样：`/pricing`、`/zh/pricing`、`/ja/pricing` 均为 BreadcrumbList + Product/AggregateOffer（low 0.017 / high 50 / 78 个模型，canonical 与 Product.url 一致、无评分字段）；博客详情为 `['Article','BlogPosting']`，列表 25 篇同类型；首页 Organization/WebSite/FAQPage 未受影响
+- [x] Google Rich Results Test（2026-11-29）：`/pricing` 检出 2 项有效（产品摘要 + 路径），仅有 2 个非严重提示（未填 aggregateRating / review），无错误
+- [x] issue 已关闭（2026-11-29）。后续跟进：下次 Ahrefs 抓取核对 Article missing 比例与 Machine readability，无改善再新开 issue
+
 ## 进行中：issue #24 注册页冷加载提速（2026-11-29）
 
 目标：营销页 CTA → `/register` 的点击路径，把 chunk 瀑布藏到点击之前。

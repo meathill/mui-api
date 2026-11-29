@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { getLocalizedBlogPosts } from '@/lib/blog';
+import { buildArticleEntity } from '@/lib/json-ld';
 import { buildMetadata, getLocalizedPath, getResolvedLocale, SITE_URL } from '@/lib/seo';
 
 // 文章列表来自 muicv CMS（lib/blog.ts 内 unstable_cache 做天级缓存）；
@@ -75,21 +76,15 @@ async function BlogPosts({ locale }: { locale: ReturnType<typeof getResolvedLoca
     '@type': 'Blog',
     name: 'MuiRouter Blog',
     url: `${SITE_URL}${getLocalizedPath('/blog', locale)}`,
-    blogPost: posts.map((post) => ({
-      '@type': 'BlogPosting',
-      headline: post.title,
-      description: post.description,
-      datePublished: post.publishedAt,
-      dateModified: post.publishedAt,
-      // 无译文的文章用原文语言 URL 声明，与详情页 canonical 保持一致。
-      url: `${SITE_URL}${getLocalizedPath(post.href, post.documentLocale)}`,
-      author: { '@type': 'Organization', name: 'MuiRouter' },
-      publisher: {
-        '@type': 'Organization',
-        name: 'MuiRouter',
-        logo: { '@type': 'ImageObject', url: `${SITE_URL}/favicon.svg` },
-      },
-    })),
+    blogPost: posts.map((post) =>
+      buildArticleEntity({
+        headline: post.title,
+        description: post.description,
+        datePublished: post.publishedAt,
+        // 无译文的文章用原文语言 URL 声明，与详情页 canonical 保持一致。
+        url: `${SITE_URL}${getLocalizedPath(post.href, post.documentLocale)}`,
+      }),
+    ),
   };
 
   return (

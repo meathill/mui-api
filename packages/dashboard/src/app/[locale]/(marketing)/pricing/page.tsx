@@ -3,9 +3,11 @@ import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Badge } from '@/components/ui/badge';
 import { Link } from '@/i18n/navigation';
-import { buildMetadata, getResolvedLocale } from '@/lib/seo';
+import { buildBreadcrumbEntity, buildPricingOffersEntity, summarizeModelOffers } from '@/lib/json-ld';
+import { buildMetadata, getLocalizedPath, getResolvedLocale, SITE_NAME, SITE_URL } from '@/lib/seo';
 import { SummaryPanel } from './pricing-shell';
 import { PricingCards, PricingSidebar } from './pricing-cards';
+import { loadPricingSnapshot } from './pricing-snapshot';
 
 // Pricing 表数据来自 D1，build 阶段无绑定无法预渲染；模型快照由 unstable_cache 做天级缓存。
 export const dynamic = 'force-dynamic';
@@ -29,9 +31,32 @@ export default async function PricingPage({ params }: { params: Promise<{ locale
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: 'pricing' });
+  const meta = await getTranslations({ locale, namespace: 'pricing.metadata' });
+  const resolvedLocale = getResolvedLocale(locale);
+  // 价格区间只由页面实际展示的模型单价汇总，与可见表格一致；D1 数据被 unstable_cache 缓存。
+  const { sections } = await loadPricingSnapshot();
+  const offers = summarizeModelOffers(sections.flatMap((section) => section.models));
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      buildBreadcrumbEntity('/pricing', resolvedLocale, t('eyebrow')),
+      ...(offers
+        ? [
+            buildPricingOffersEntity({
+              name: `${SITE_NAME} API`,
+              description: meta('description'),
+              url: `${SITE_URL}${getLocalizedPath('/pricing', resolvedLocale)}`,
+              offers,
+            }),
+          ]
+        : []),
+    ],
+  };
 
   return (
     <div className="relative overflow-hidden">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute left-[-8rem] top-0 h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
         <div className="absolute right-[-6rem] top-40 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl" />
