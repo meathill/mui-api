@@ -1,8 +1,10 @@
+import { ArrowUpRight } from '@phosphor-icons/react/ssr';
 import { asc } from 'drizzle-orm';
 import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { type Model, models } from '@/db/app-schema';
+import { Link } from '@/i18n/navigation';
 import { getDb } from '@/lib/db';
 import { PRICING_MODELS_TAG, PUBLIC_CONTENT_REVALIDATE_SECONDS } from '@/lib/public-cache';
 import { getBilingualPageMeta } from '@/lib/page-meta';
@@ -140,13 +142,24 @@ export default async function ModelsPage({
   return (
     <div className="container mx-auto px-6 py-10">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight">{locale === 'zh' ? '全量模型' : 'All Models'}</h1>
-        <p className="mt-2 text-muted-foreground">
-          {locale === 'zh'
-            ? `共 ${total} 个模型，按厂商分组，按更新顺序倒序排列。首页仅展示 9 家精选，此处为完整工具列表。按原厂价计费，系数为 1。`
-            : `Total ${total} models grouped by provider, sorted by update date in descending order. Homepage shows 9 featured providers; this is the full tool list. Billed at list price (x1).`}
-        </p>
-        <p className="mt-2 text-sm text-muted-foreground">{t('footnote')}</p>
+        {/* issue #28：纯展示文案，select-none 消除误选与「可点」暗示（同 #18） */}
+        <div className="select-none">
+          <h1 className="text-3xl font-bold tracking-tight">{locale === 'zh' ? '全量模型' : 'All Models'}</h1>
+          <p className="mt-2 text-muted-foreground">
+            {locale === 'zh'
+              ? `共 ${total} 个模型，按厂商分组，按更新顺序倒序排列。首页仅展示 9 家精选，此处为完整工具列表。按原厂价计费，系数为 1。`
+              : `Total ${total} models grouped by provider, sorted by update date in descending order. Homepage shows 9 featured providers; this is the full tool list. Billed at list price (x1).`}
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">{t('footnote')}</p>
+        </div>
+        <Link
+          prefetch={false}
+          href="/pricing"
+          className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          {locale === 'zh' ? '查看完整定价与计费说明' : 'See full pricing and billing notes'}
+          <ArrowUpRight size={14} />
+        </Link>
       </div>
       <ModelsCatalog sections={sections} locale={locale} initialProvider={initialProvider} />
     </div>
