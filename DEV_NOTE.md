@@ -564,6 +564,21 @@ API Key 验证通过但 KV 中无用户数据时，自动初始化（余额=0）
 
 **遗留**：直接访问 `/register` 的 TTFB 冷启动与 #22 同源，本轮未动基础设施（CF Cache Rule / Smart Placement），见 TODO.md。
 
+### 客户端导航静默失败兜底（issue #27）
+
+**背景**：移动端用户在中国网络下连点首页「查看全部模型 →」9 次毫无反应。链接本身、遮挡、stale chunk 都已排除；怀疑是 bfcache 恢复后路由队列卡死，或该链接（`prefetch={false}`）点击后 RSC 请求挂起 + 营销页没有 loading UI。
+
+**机制（改动前务必理解）**：
+
+- `next/link` 的点击是「先 `e.preventDefault()`，再调 `navigate()`」（`next/dist/client/app-dir/link.js` `linkClicked`）。`navigate()` 抛错或卡住时，这次点击被吞掉，**浏览器不会回落到原生跳转**——这是「点了没反应」而非「跳到错误页」的根因形态。
+- Next 16 自带 `experimental.appNavFailHandling`（`next.config.ts` 已开启）：导航期间出现未捕获错误/坏 chunk 时自动 `location.href` 硬跳；它会维护 `window.next.__pendingUrl`（`navigate()` 同步置位、路由 commit 后由 `HistoryUpdater` 清除），这是判断「导航是否真的启动」的唯一现成信号。
+- `src/components/navigation/client-nav-fallback.tsx` 挂在**营销页布局**（不含控制台）：旁路监听 document 点击，被 Link 接管但 `FALLBACK_DELAY_MS`（4s）内 URL 未变就 `location.assign` 硬跳。只挂营销页是因为控制台请求时页面本身可能 >4s（冷启动 + D1），同一阈值会误伤。
+- 埋点口径：`client_nav_fallback` 的 `navState` 为 `pending`（请求已发出但卡住）/`idle`（路由没启动）/`unknown`（无 Next 运行时）；另有 `nav_fallback`、`bfcache_restored` 两个 Clarity 会话标签，可直接筛会话。`data-track-event` 属性的链接由守卫统一 `trackEvent`，不需要为埋点再套客户端组件。
+- 关键链接的 pending 态用 `useLinkStatus()`（Next 15.3+ 公开 API），**必须由 Link 的子孙组件调用**才有正确 context（next-intl 的 `BaseLink` 直接渲染 `next/link` 并透传 children，所以可行）。见 `_components/view-all-models-link.tsx`。
+- e2e `e2e/nav-fallback.test.ts` 用「捕获阶段 preventDefault」真实制造死点击，并靠 `html[data-nav-fallback-guard="ready"]` 等守卫挂载；改这个属性名要同步改测试。
+
+**不要做的事**：不要给公开页加 `loading.tsx`/Suspense 来补反馈（soft 404/200 skeleton，见上方「Cache Components」一节）；不要为了「更快」把 `FALLBACK_DELAY_MS` 调到 1s 级——弱网下正常软导航会被误判成一次整页加载。
+
 ### 前端埋点统一走 analytics.ts（issue #23）
 
 - 入口只有 `packages/dashboard/src/lib/analytics.ts` 的 `trackEvent(name, props?)`（Clarity 事件 + GA4 带参）与 `setCustomTag(key, value)`（Clarity 会话标签），不要直接调 `window.clarity` / `gtag`。

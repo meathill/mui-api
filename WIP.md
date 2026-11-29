@@ -2,6 +2,18 @@
 
 进行中任务与近期规划。已完成任务的明细见 git log 与对应 GitHub issue 评论，不在此处保留归档。
 
+## 进行中：issue #27 客户端导航静默失败兜底（2026-11-29）
+
+目标：营销页的关键出口链接（首个案例「查看全部模型 →」）即使客户端路由卡死或吞掉点击，也必须能到达目标页。
+
+- [x] 单测先行：`ClientNavFallback`（15 项：兜底/过滤/埋点/bfcache/单次兜底）与 `ViewAllModelsLink`（pending 态切换）
+- [x] `ClientNavFallback` 挂 marketing 布局：Link 接管点击但 4s 内 URL 未变 → `location.assign` 硬跳；埋 `client_nav_fallback`（含 `navState`）与 `nav_fallback` / `bfcache_restored` 标签
+- [x] 「查看全部模型」改用客户端组件，`useLinkStatus` 展示 pending 态 + `data-track-event` 点击埋点
+- [x] `experimental.appNavFailHandling: true`：导航期异常/坏 chunk 由 Next 直接硬跳（已确认生产 chunk 内含 fallback 代码）
+- [x] e2e：捕获阶段拦截点击制造死点击，验证 4s 后硬跳 `/models`（冷启动场景放宽到 45s 等守卫挂载）
+- [x] 全量 vitest 338 项、`pnpm typecheck`、`pnpm build`（405 条静态路由检查通过）、marketing + nav-fallback e2e 17 项通过
+- [ ] 部署后观察 Clarity 2–3 天（`nav_fallback` / `bfcache_restored` 标签 + `navState`），确认根因后再关闭 issue
+
 ## 进行中：issue #25 按页型补结构化数据（2026-11-29）
 
 目标：博客文章能被识别为 Article，`/pricing` 有与页型相符且不造假的 JSON-LD。

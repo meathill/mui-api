@@ -2,6 +2,12 @@
 
 长期待办，按发现时间倒序排列；开工前先读，避免与已评估过的事项重复盘点。
 
+## 客户端导航兜底（2026-11-30 处理 issue #27 时发现）
+
+- **控制台侧没有同类兜底**：`ClientNavFallback` 只挂营销页，因为控制台页面本身可能要 1s+ 冷启动 + D1 查询，4s 阈值会误伤。若控制台也出现死点击，需要单独放宽阈值（8s 左右）或按路由类型区分。
+- **`router.push/replace` 调用不受守卫覆盖**：守卫只监听 `<a>` 点击，语言切换、Stripe 回跳清理 query 等直接调用 router 的路径若卡住没有兜底。要覆盖需要在调用点加超时或在 router 层包一层。
+- **兜底阈值与统治口径待数据校准**：部署后看 `client_nav_fallback` 的 `navState`。若 `pending` 占多数，说明是 RSC 取数/预取策略问题，考虑给模型区出口恢复 prefetch 或加路由级预取；若 `idle` 占多数，回到 bfcache 恢复后 router 状态的深挖（可试 `pageshow` persisted 时 `router.refresh()`）。
+
 ## 注册页性能（2026-11-29 处理 issue #24 时发现）
 
 - **直接访问 `/register` 的 TTFB 1.4s（Worker 冷启动，与 issue #22 同源）**：本轮只把「营销页点击 → 注册页」链路用 Speculation Rules 预渲染藏了起来，直接落地页仍要过冷启动。候选方案：给静态 HTML 加 CF Cache Rule（需评估 locale 重定向/Set-Cookie 污染与部署后清理）、评估 dashboard 去掉 `placement.smart`。先用 `wrangler tail` 拿线上 isolate 位置与耗时分布再决策。
