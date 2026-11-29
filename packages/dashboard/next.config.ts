@@ -37,6 +37,11 @@ function resolveBlogCacheVersion(): string {
 const nextConfig: NextConfig = {
   agentRules: false,
   pageExtensions: ['js', 'jsx', 'mdx', 'ts', 'tsx'],
+  experimental: {
+    // 导航期间出现未捕获错误 / 坏 chunk 时，Next 自动硬跳到目标 URL（issue #27）。
+    // 它同时维护 window.next.__pendingUrl，ClientNavFallback 用它区分「请求卡住」与「路由没启动」。
+    appNavFailHandling: true,
+  },
   env: {
     NEXT_PUBLIC_APP_VERSION: process.env.npm_package_version || '0.0.0',
     BLOG_CACHE_VERSION: resolveBlogCacheVersion(),
