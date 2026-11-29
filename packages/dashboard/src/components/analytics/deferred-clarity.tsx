@@ -1,8 +1,8 @@
 'use client';
 
 import Script from 'next/script';
-import { useEffect, useState } from 'react';
 import { flushAnalyticsQueue } from '@/lib/analytics';
+import { useAnalyticsReady } from './use-analytics-ready';
 
 /**
  * 把 Microsoft Clarity 推迟到 window.load 之后再挂载，与 DeferredGoogleAnalytics
@@ -10,28 +10,14 @@ import { flushAnalyticsQueue } from '@/lib/analytics';
  *
  * 脚本就绪后立即 flush analytics.ts 的待发队列：hydration 阶段触发的事件
  * （如从 Stripe 返回的 topup_cancelled）会先暂存，不能因为延迟加载而丢失。
+ *
+ * 注册页被 Speculation Rules 预渲染时（issue #24），useAnalyticsReady 保证
+ * Clarity 等页面被真正激活后才加载，避免产生隐藏态回放。
  */
 export function DeferredClarity({ clarityId }: { clarityId: string }) {
-  const [ready, setReady] = useState(false);
+  const isReady = useAnalyticsReady();
 
-  useEffect(() => {
-    if (ready) return;
-
-    function enable() {
-      setReady(true);
-    }
-
-    if (document.readyState === 'complete') {
-      // 已经 load 过：再让出一帧，避免和 hydration 抢主线程
-      const id = window.setTimeout(enable, 0);
-      return () => window.clearTimeout(id);
-    }
-
-    window.addEventListener('load', enable, { once: true });
-    return () => window.removeEventListener('load', enable);
-  }, [ready]);
-
-  if (!ready) return null;
+  if (!isReady) return null;
   return (
     <Script
       id="ms-clarity"
