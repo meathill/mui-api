@@ -10,7 +10,8 @@
 - [x] 6 处注册 CTA 开 `prefetch`（非 Chrome 兜底）
 - [x] `useAnalyticsReady`：GA/Clarity 在 prerender 激活后才加载，避免虚增 page_view
 - [x] 单测（prerender hints / analytics hook）10 项；e2e 无法覆盖（dev 下预渲染关闭），改为部署后真机/生产测量
-- [ ] 部署前测线上基线，部署后对比「点击 → 可交互」
+- [x] 部署前测线上基线，部署后对比「点击 → 可交互」：已部署（worker 34aee095 / commit 08bc727）。自动化 Chrome 不触发 prerender，点击路径 4.2s → 2.1–4.2s 主要体现 prefetch 兜底；真实 Chrome 的 prerender 效果需看线上会话
+- [ ] 观察 Clarity 2–3 天：确认「点 Start free → 退回」模式消失后关闭 issue #24
 - 遗留（已记 TODO）：直接访问 `/register` 的 TTFB 冷启动与边缘缓存；`NextIntlClientProvider` 全量 messages 注入
 
 ## 待办 / 后续规划
