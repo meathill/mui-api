@@ -74,7 +74,8 @@ async function ProviderPricingCard({ section, locale }: { section: ProviderSecti
   const display = PROVIDER_DISPLAY[section.provider];
 
   return (
-    <Card className="overflow-hidden border-border/80">
+    // issue #28：模型页价格链到 /pricing#<provider>，这里必须保留锚点 id 与滚动偏移
+    <Card id={section.provider} className="scroll-mt-24 overflow-hidden border-border/80">
       <div className={`h-1 w-full bg-gradient-to-r ${styles.borderClassName}`} />
       <CardHeader className="gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-3">

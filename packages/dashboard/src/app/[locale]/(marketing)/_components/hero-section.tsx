@@ -19,7 +19,8 @@ export function HeroSection() {
       <PawIcon className="wiggle pointer-events-none absolute left-[6%] top-[18%] hidden size-12 text-[var(--brand-corgi)]/45 sm:block" />
       <PawIcon className="pointer-events-none absolute right-[5%] top-[60%] hidden size-10 -rotate-12 text-[var(--brand-corgi)]/35 sm:block" />
 
-      <div className="mx-auto max-w-4xl text-center">
+      {/* issue #28：hero 文案是纯展示内容，select-none 防止三连击选中被 Clarity 记为 rage click */}
+      <div className="mx-auto max-w-4xl select-none text-center">
         <p className="eyebrow mb-3">{t('badge')}</p>
 
         <h1 className="text-4xl font-bold tracking-tight sm:text-6xl leading-tight">

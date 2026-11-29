@@ -21,7 +21,13 @@ test.describe('营销页面', () => {
   });
 
   test('首页模型区展示主流 Provider 卡片，整卡可点击深链到 models 页', async ({ page }) => {
+    // 预热 /models 的 Turbopack 按需编译，避免把 dev 编译时间算进软导航断言
+    await page.request.get('/models?provider=openai');
     await page.goto('/');
+    // 等守卫就绪后再点击，避免落到「Link 已接管但兜底还没挂载」的空窗
+    await page.waitForFunction(() => document.documentElement.dataset.navFallbackGuard === 'ready', undefined, {
+      timeout: 30_000,
+    });
 
     const modelsSection = page.locator('section').filter({
       has: page.getByRole('heading', { level: 2, name: defaultMessages.models.title }),
@@ -50,6 +56,36 @@ test.describe('营销页面', () => {
     await page.goto('/models?provider=not-a-provider');
     await expect(page.locator('select').first()).toHaveValue('all');
     await expect(page.getByRole('cell', { name: 'e2e-openai-chat', exact: true }).first()).toBeVisible();
+  });
+
+  test('models 页价格链到定价页厂商锚点，信息文案不可选中', async ({ page }) => {
+    test.setTimeout(60_000);
+    // 首次访问 /pricing 会触发 Turbopack 按需编译；先预热，避免把编译时间算进点击断言
+    await page.request.get('/pricing');
+    await page.goto('/models');
+    await page.waitForFunction(() => document.documentElement.dataset.navFallbackGuard === 'ready', undefined, {
+      timeout: 30_000,
+    });
+
+    const heading = page.getByRole('heading', { level: 1, name: 'All Models' });
+    await expect(heading).toBeVisible();
+    // select-none 加在 h1 的父容器上，断言容器而非 h1（user-select 在子元素上的 computed 值不可靠）
+    await expect(heading.locator('xpath=..')).toHaveCSS('user-select', 'none');
+
+    const kimiRow = page.getByRole('row').filter({ hasText: 'kimi-k3' });
+    const priceLink = kimiRow.getByRole('link', { name: '$3.00', exact: true });
+    await expect(priceLink).toHaveAttribute('href', '/pricing#moonshot');
+
+    await priceLink.click();
+    await expect(page).toHaveURL(/\/pricing#moonshot$/);
+    await expect(page.locator('#moonshot')).toBeVisible();
+  });
+
+  test('首页 hero 文案不可选中', async ({ page }) => {
+    await page.goto('/');
+    const heading = page.locator('h1').first();
+    await expect(heading).toBeVisible();
+    await expect(heading.locator('xpath=..')).toHaveCSS('user-select', 'none');
   });
 
   test('首页 Header 按指定顺序展示入口', async ({ page }) => {
@@ -175,5 +211,31 @@ test.describe('营销页面', () => {
     await expect(page.getByRole('heading', { level: 1, name: /Kimi K3 发布/ })).toBeVisible();
     await expect(page.getByText('2026 年 7 月 17 日，Kimi 发布了新旗舰 Kimi K3')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Kimi K3 官方发布文章' }).last()).toBeVisible();
+  });
+
+  test.describe('移动端 375px', () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test('models 价格链接可点，首页 hero 文案不可选中', async ({ page }) => {
+      // 同上：预热 /pricing 的按需编译
+      await page.request.get('/pricing');
+      await page.goto('/models?provider=moonshot');
+      await page.waitForFunction(() => document.documentElement.dataset.navFallbackGuard === 'ready', undefined, {
+        timeout: 30_000,
+      });
+      const priceLink = page
+        .getByRole('row')
+        .filter({ hasText: 'kimi-k3' })
+        .getByRole('link', { name: '$3.00', exact: true });
+      await expect(priceLink).toBeVisible();
+
+      await priceLink.click();
+      await expect(page).toHaveURL(/\/pricing#moonshot$/);
+      await expect(page.locator('#moonshot')).toBeVisible();
+
+      await page.goto('/');
+      const heading = page.locator('h1').first();
+      await expect(heading.locator('xpath=..')).toHaveCSS('user-select', 'none');
+    });
   });
 });

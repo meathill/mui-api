@@ -287,6 +287,16 @@ D1_ERROR: Network connection lost.
 
 **结论**：Phosphor 官方为此提供了单独的 SSR 版本，图标名完全一致，只是包路径不同——**没有 `'use client'` 的文件**（Server Component）必须从 `@phosphor-icons/react/ssr` 导入图标，**有 `'use client'` 的文件**（Client Component）继续从 `@phosphor-icons/react` 导入。新增用到图标的文件时，先看这个文件是不是 Server Component，选错路径本地 `next dev` 不一定会立刻报错，要跑一次 `next build` 才会在"Collecting page data"阶段暴露。
 
+### 营销页静态文案死点击治理（issue #18 / #28）
+
+**决策**：纯展示的营销文案用容器级 `select-none`，消除移动端误选与「看起来能点」的暗示；真实可点击的内容必须是真实 `<Link>` / `<button>`，不要用 `div + onClick` 或加假交互。范围只限营销页的短说明/装饰文案——博客正文、法务 MDX、代码块、模型 ID 等有真实复制需求的文本保持可选中。
+
+**价格锚点契约**：`/models` 表格里的价格链到 `/pricing#<provider>`；`pricing-cards.tsx` 的 `ProviderPricingCard` 必须保留 `id={section.provider}` 与 `scroll-mt-24`，新增 provider 时不能丢，否则模型页价格链接会跳到页面顶部而不是对应厂商卡片。
+
+**两个被证伪的假设**：营销布局的 `bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60` 是**顶部静态 header**（`(marketing)/layout.tsx`），不是 sticky/fixed，全站也没有底部固定导航条，不存在「内容看得见点不到」的遮挡。Clarity 的 dead click 对静态文本和原生 `<select>` 会误判——原生下拉点击后弹出的是 OS 菜单，DOM 无变化；不要为了指标把原生 select 换成自定义组件。
+
+**e2e 注意**：`dev` 下目标路由首次访问会触发 Turbopack 按需编译，可能把一次正常软导航拖过断言窗口。涉及点击导航的用例要先 `page.request.get(目标路径)` 预热，并在点击前等待 `document.documentElement.dataset.navFallbackGuard === 'ready'`（issue #27 的守卫）；`user-select` 断言要落在带 `select-none` 的容器上，子元素的 computed 值不可靠。
+
 ### 多语言与国际化 (i18n)
 
 **决策**：Dashboard 全面采用 `next-intl` 提供多语言支持。

@@ -2,6 +2,20 @@
 
 进行中任务与近期规划。已完成任务的明细见 git log 与对应 GitHub issue 评论，不在此处保留归档。
 
+## 进行中：issue #28 模型页/首页静态文本死点击与 rage click（2026-11-30）
+
+目标：消除 `/models` 价格/说明与首页 hero 文案的「看起来能点」暗示，让点击价格得到真实反馈。
+
+- [x] `/models` 页头（h1 + 说明 + footnote）加 `select-none`，并增加「查看完整定价」入口
+- [x] `ModelsCatalog` 价格改为 `/pricing#<provider>` 真实链接；筛选计数、厂商标题加 `select-none`；原生 select 加 `cursor-pointer`
+- [x] 定价页 provider 卡片补 `id` + `scroll-mt-24` 锚点
+- [x] 首页 hero 文案容器加 `select-none`
+- [x] 单测：`models-catalog.test.tsx`、`hero-section.test.tsx`
+- [x] e2e：`marketing.test.ts` 补桌面 + 375px 移动端价格链接与 select-none 断言（19 项通过）
+- [x] 全量单测 341 项、typecheck、build（405 条静态路由检查通过）、format 通过
+- [x] 已提交并推送（commit 35a3a98，Workers Builds 8f47b6b0，20:22→20:24 UTC 成功）。线上验收：`/models` 价格均为 `/pricing#<provider>` 链接、页头容器含 `select-none`；`/zh/models` 为 `/zh/pricing#...`；`/pricing` 厂商卡片含 `id="openai"` 等锚点与 `scroll-mt-24`；首页 hero 容器含 `select-none`；`/`、`/zh`、`/models`、`/zh/models`、`/pricing` 均 200
+- [x] 关闭 issue #28（2026-11-30）；issue 评论已记录改动、测试、部署与线上验收，并说明「sticky header 遮挡」假设不成立。后续按 TODO 观察 Clarity 2–3 天
+
 ## 进行中：issue #27 客户端导航静默失败兜底（2026-11-29）
 
 目标：营销页的关键出口链接（首个案例「查看全部模型 →」）即使客户端路由卡死或吞掉点击，也必须能到达目标页。

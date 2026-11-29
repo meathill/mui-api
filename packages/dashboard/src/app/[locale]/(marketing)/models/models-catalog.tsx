@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import type { Model } from '@/db/app-schema';
+import { Link } from '@/i18n/navigation';
 
 interface ProviderSection {
   provider: string;
@@ -35,6 +36,23 @@ const priceFmt = new Intl.NumberFormat('en-US', {
 function formatPrice(v: number | null): string {
   if (v == null) return '-';
   return priceFmt.format(v);
+}
+
+/**
+ * 价格链到定价页对应厂商锚点（issue #28）：用户点击价格时必须有真实反馈，
+ * 不能停留在纯文本上被 Clarity 记为 dead click。
+ */
+function PriceLink({ provider, value }: { provider: string; value: number | null }) {
+  if (value == null) return <span className="text-muted-foreground">-</span>;
+  return (
+    <Link
+      prefetch={false}
+      href={`/pricing#${provider}`}
+      className="select-none rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {formatPrice(value)}
+    </Link>
+  );
 }
 
 function getModelUpdateDate(model: Model): string {
@@ -100,7 +118,7 @@ export function ModelsCatalog({
           <select
             value={providerFilter}
             onChange={(e) => setProviderFilter(e.target.value)}
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+            className="h-9 cursor-pointer rounded-md border border-input bg-background px-3 text-sm"
           >
             <option value="all">{isZh ? '全部厂商' : 'All Providers'}</option>
             {providers.map((p) => (
@@ -110,14 +128,16 @@ export function ModelsCatalog({
             ))}
           </select>
         </div>
-        <p className="text-sm text-muted-foreground">{isZh ? `筛选结果：${total} 个模型` : `Found: ${total} models`}</p>
+        <p className="select-none text-sm text-muted-foreground">
+          {isZh ? `筛选结果：${total} 个模型` : `Found: ${total} models`}
+        </p>
       </div>
 
       <div className="space-y-8">
         {filtered.map((section) => (
           <div key={section.provider} className="rounded-xl border border-border bg-card">
             <div className="border-b border-border px-4 py-3 flex items-center justify-between">
-              <h2 className="font-semibold">
+              <h2 className="select-none font-semibold">
                 {providerLabels[section.provider] ?? section.provider}
                 <span className="ml-2 text-sm font-normal text-muted-foreground">
                   {section.models.length} models · {section.provider}
@@ -154,9 +174,15 @@ export function ModelsCatalog({
                         <td className="px-4 py-2 font-mono text-xs text-muted-foreground whitespace-nowrap">
                           {updateDate || '-'}
                         </td>
-                        <td className="px-4 py-2 text-right">{formatPrice(m.inputPrice)}</td>
-                        <td className="px-4 py-2 text-right">{formatPrice(m.cachedInputPrice)}</td>
-                        <td className="px-4 py-2 text-right">{formatPrice(m.outputPrice)}</td>
+                        <td className="px-4 py-2 text-right">
+                          <PriceLink provider={section.provider} value={m.inputPrice} />
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          <PriceLink provider={section.provider} value={m.cachedInputPrice} />
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          <PriceLink provider={section.provider} value={m.outputPrice} />
+                        </td>
                         <td className="px-4 py-2 font-mono text-xs text-muted-foreground">
                           {m.upstreamModelId ?? '-'}
                         </td>
