@@ -539,6 +539,20 @@ D1_ERROR: Network connection lost.
 
 API Key 验证通过但 KV 中无用户数据时，自动初始化（余额=0），返回 402 而非 401。避免数据不一致导致误判为未授权。
 
+### 营销页注册 CTA 预取与预渲染（issue #24）
+
+**背景**：Clarity 回放显示移动端用户点「Start free」后 8 秒流失；冷缓存下 `/register` 的 TTFB 1.4s + chunk 瀑布到 domComplete 8.6s。
+
+**决策**：
+
+- 全站 Link 默认 `prefetch={false}` 省带宽，**唯一例外**是指向 `/register` 的营销 CTA（hero、CtaSection、RouterLanding 顶部/底部、tool list、blog 列表与详情）。
+- 只靠 prefetch 不够：Next 16 的 Link prefetch 只预取 RSC payload 和 CSS，**不会预取目标路由的 JS chunk**（`next/dist/client/components/segment-cache` 没有 chunk 预加载逻辑），点击后的 chunk 瀑布仍在。
+- 因此 `src/components/marketing/auth-prerender-hints.tsx` 在 marketing 布局注入 Speculation Rules：桌面 `eagerness: moderate`（悬停 200ms），移动端无 hover 改为驻留 2s 后 `eager`；`navigator.connection.saveData` 为 true 时跳过；**仅生产启用**——`next dev` 会对预渲染目标做按需编译，首次数秒，会拖慢开发并让 e2e 超时（Next 自己的 Link prefetch 也只在生产启用）。
+- `/login` 不纳入 prerender：它是 `force-dynamic` 且响应带 Set-Cookie，预渲染可能被丢弃并有 cookie 副作用；header 的登录入口本来就走 Next 默认 prefetch。
+- **分析脚本必须保留 prerender 守卫**：prerender 会执行页面 JS，若 GA/Clarity 在隐藏态挂载会虚增 page_view / 回放。`DeferredGoogleAnalytics` 与 `DeferredClarity` 共用 `use-analytics-ready.ts`，要求 `document.readyState === 'complete'` 且 `document.prerendering !== true`，等 `prerenderingchange` 后才放行。改动这两个组件的挂载逻辑时不要绕开该 hook。
+
+**遗留**：直接访问 `/register` 的 TTFB 冷启动与 #22 同源，本轮未动基础设施（CF Cache Rule / Smart Placement），见 TODO.md。
+
 ### 前端埋点统一走 analytics.ts（issue #23）
 
 - 入口只有 `packages/dashboard/src/lib/analytics.ts` 的 `trackEvent(name, props?)`（Clarity 事件 + GA4 带参）与 `setCustomTag(key, value)`（Clarity 会话标签），不要直接调 `window.clarity` / `gtag`。

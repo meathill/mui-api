@@ -2,6 +2,7 @@ import Image from 'next/image';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { PawIcon } from '@/components/brand/paw-icon';
 import { LanguageSwitcher } from '@/components/language-switcher';
+import { AuthPrerenderHints } from '@/components/marketing/auth-prerender-hints';
 import { HeaderAuthCta } from '@/components/marketing/header-auth-cta';
 import { HeaderMobileNav } from '@/components/marketing/header-mobile-nav';
 import { HeaderNav } from '@/components/marketing/header-nav';
@@ -231,6 +232,7 @@ export default async function MarketingLayout({
           </div>
         </div>
       </footer>
+      <AuthPrerenderHints locale={locale} />
     </div>
   );
 }
