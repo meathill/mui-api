@@ -13,8 +13,8 @@
 - [x] 单测：`models-catalog.test.tsx`、`hero-section.test.tsx`
 - [x] e2e：`marketing.test.ts` 补桌面 + 375px 移动端价格链接与 select-none 断言（19 项通过）
 - [x] 全量单测 341 项、typecheck、build（405 条静态路由检查通过）、format 通过
-- [ ] 提交、推送部署并线上验收
-- [ ] 关闭 issue #28；在 issue 评论中说明「sticky header 遮挡」假设不成立
+- [x] 已提交并推送（commit 35a3a98，Workers Builds 8f47b6b0，20:22→20:24 UTC 成功）。线上验收：`/models` 价格均为 `/pricing#<provider>` 链接、页头容器含 `select-none`；`/zh/models` 为 `/zh/pricing#...`；`/pricing` 厂商卡片含 `id="openai"` 等锚点与 `scroll-mt-24`；首页 hero 容器含 `select-none`；`/`、`/zh`、`/models`、`/zh/models`、`/pricing` 均 200
+- [x] 关闭 issue #28（2026-11-30）；issue 评论已记录改动、测试、部署与线上验收，并说明「sticky header 遮挡」假设不成立。后续按 TODO 观察 Clarity 2–3 天
 
 ## 进行中：issue #27 客户端导航静默失败兜底（2026-11-29）
 
