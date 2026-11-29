@@ -9,7 +9,9 @@
 - [x] `lib/json-ld.ts` 新增 `buildArticleEntity` / `buildPricingOffersEntity` / `summarizeModelOffers`，博客详情页与列表页统一输出 `['Article','BlogPosting']`
 - [x] `/pricing` 注入 `Product` + `AggregateOffer`：价格区间取页面实际展示的输入/输出单价，无评分字段
 - [x] 单测 14 项、全量 vitest 321 项、tsc、`pnpm build`（渲染模式检查 405 静态路由）通过；本地 dev 抽样 en/zh 定价页与博客页 JSON-LD 正确
-- [ ] 部署后线上抽样 `/pricing`、`/zh/pricing`、至少一篇博客，Rich Results Test 校验，再观察下次 Ahrefs 抓取
+- [x] 已推送部署（778b071）。线上抽样：`/pricing`、`/zh/pricing`、`/ja/pricing` 均为 BreadcrumbList + Product/AggregateOffer（low 0.017 / high 50 / 78 个模型，canonical 与 Product.url 一致、无评分字段）；博客详情为 `['Article','BlogPosting']`，列表 25 篇同类型；首页 Organization/WebSite/FAQPage 未受影响
+- [x] Google Rich Results Test（2026-11-29）：`/pricing` 检出 2 项有效（产品摘要 + 路径），仅有 2 个非严重提示（未填 aggregateRating / review），无错误
+- [ ] 观察下次 Ahrefs 抓取：确认 Article missing 比例与 Machine readability 变化后关闭 issue
 
 ## 进行中：issue #24 注册页冷加载提速（2026-11-29）
 
