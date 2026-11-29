@@ -2,6 +2,15 @@
 
 进行中任务与近期规划。已完成任务的明细见 git log 与对应 GitHub issue 评论，不在此处保留归档。
 
+## 进行中：issue #25 按页型补结构化数据（2026-11-29）
+
+目标：博客文章能被识别为 Article，`/pricing` 有与页型相符且不造假的 JSON-LD。
+
+- [x] `lib/json-ld.ts` 新增 `buildArticleEntity` / `buildPricingOffersEntity` / `summarizeModelOffers`，博客详情页与列表页统一输出 `['Article','BlogPosting']`
+- [x] `/pricing` 注入 `Product` + `AggregateOffer`：价格区间取页面实际展示的输入/输出单价，无评分字段
+- [x] 单测 14 项、全量 vitest 321 项、tsc、`pnpm build`（渲染模式检查 405 静态路由）通过；本地 dev 抽样 en/zh 定价页与博客页 JSON-LD 正确
+- [ ] 部署后线上抽样 `/pricing`、`/zh/pricing`、至少一篇博客，Rich Results Test 校验，再观察下次 Ahrefs 抓取
+
 ## 进行中：issue #24 注册页冷加载提速（2026-11-29）
 
 目标：营销页 CTA → `/register` 的点击路径，把 chunk 瀑布藏到点击之前。

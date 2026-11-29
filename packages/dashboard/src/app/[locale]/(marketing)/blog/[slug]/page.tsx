@@ -14,7 +14,7 @@ import {
 import type { Locale } from '@/i18n/config';
 import { Link } from '@/i18n/navigation';
 import { getBlogContent, getLocalizedBlogPost, getPublishedBlogSitemapPosts, type LocalizedBlogPost } from '@/lib/blog';
-import { buildBreadcrumbEntity } from '@/lib/json-ld';
+import { buildArticleEntity, buildBreadcrumbEntity } from '@/lib/json-ld';
 import {
   buildMetadata,
   getBlogPostOgImage,
@@ -110,27 +110,12 @@ async function BlogArticle({ locale, post, content }: { locale: Locale; post: Lo
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
-      {
-        '@type': 'BlogPosting',
+      buildArticleEntity({
         headline: post.title,
         description: post.description,
         datePublished: post.publishedAt,
-        dateModified: post.publishedAt,
         url: canonicalUrl,
-        mainEntityOfPage: canonicalUrl,
-        author: {
-          '@type': 'Organization',
-          name: 'MuiRouter',
-        },
-        publisher: {
-          '@type': 'Organization',
-          name: 'MuiRouter',
-          logo: {
-            '@type': 'ImageObject',
-            url: `${SITE_URL}/favicon.svg`,
-          },
-        },
-      },
+      }),
       buildBreadcrumbEntity(post.href, locale, post.title, { name: blogLabel, path: '/blog' }),
     ],
   };
