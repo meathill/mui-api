@@ -1,6 +1,6 @@
-import { ArrowRight } from '@phosphor-icons/react/ssr';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
+import { ViewAllModelsLink } from './view-all-models-link';
 
 export function ModelsSection() {
   const t = useTranslations('models');
@@ -118,14 +118,7 @@ export function ModelsSection() {
         </div>
 
         <div className="mt-8 flex flex-col items-center gap-3">
-          <Link
-            prefetch={false}
-            href="/models"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--brand-yellow-deep)] hover:text-[var(--brand-ink)] transition-colors"
-          >
-            {t('viewAll')}
-            <ArrowRight size={14} />
-          </Link>
+          <ViewAllModelsLink />
           <p className="text-center text-sm text-muted-foreground">{t('footnote')}</p>
         </div>
       </div>

@@ -6,6 +6,7 @@ import { AuthPrerenderHints } from '@/components/marketing/auth-prerender-hints'
 import { HeaderAuthCta } from '@/components/marketing/header-auth-cta';
 import { HeaderMobileNav } from '@/components/marketing/header-mobile-nav';
 import { HeaderNav } from '@/components/marketing/header-nav';
+import { ClientNavFallback } from '@/components/navigation/client-nav-fallback';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Link } from '@/i18n/navigation';
 
@@ -233,6 +234,7 @@ export default async function MarketingLayout({
         </div>
       </footer>
       <AuthPrerenderHints locale={locale} />
+      <ClientNavFallback />
     </div>
   );
 }
