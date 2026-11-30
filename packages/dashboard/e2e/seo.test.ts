@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { hasJsonLdType, parseJsonLdEntities } from './json-ld';
 import { defaultMessages } from './test-messages';
 
 test.describe('SEO', () => {
@@ -43,27 +44,23 @@ test.describe('SEO', () => {
     test('包含 JSON-LD 结构化数据', async ({ page }) => {
       const jsonLd = page.locator('script[type="application/ld+json"]');
       await expect(jsonLd.first()).toBeAttached();
-      const structuredData = (await jsonLd.allTextContents()).map(
-        (content) =>
-          JSON.parse(content) as {
-            '@context'?: string;
-            '@type'?: string;
-            '@graph'?: Array<{ '@type'?: string }>;
-          },
+      const contents = await jsonLd.allTextContents();
+      const structuredData = contents.map(
+        (content) => JSON.parse(content) as { '@context'?: string; '@graph'?: Array<Record<string, unknown>> },
       );
       const data = structuredData.find((item) => Array.isArray(item['@graph']));
       // 首页 @graph 之外，HomeFaqSection 还会独立输出一个 FAQPage script，这里一并展开。
-      const entities = structuredData.flatMap((entry) => entry['@graph'] ?? [entry]);
+      const entities = parseJsonLdEntities(contents);
 
       expect(data).toBeDefined();
       expect(data?.['@context']).toBe('https://schema.org');
       expect(data?.['@graph']).toBeInstanceOf(Array);
-      expect(data?.['@graph']?.some((item) => item['@type'] === 'Organization')).toBe(true);
-      expect(data?.['@graph']?.some((item) => item['@type'] === 'WebSite')).toBe(true);
+      expect(entities.some((item) => hasJsonLdType(item, 'Organization'))).toBe(true);
+      expect(entities.some((item) => hasJsonLdType(item, 'WebSite'))).toBe(true);
       // Issue #12：无真实评价时不得输出 WebApplication/SoftwareApplication，避免 Google 报缺 rating/review，也不伪造评分。
-      expect(entities.some((item) => item['@type'] === 'WebApplication')).toBe(false);
-      expect(entities.some((item) => item['@type'] === 'SoftwareApplication')).toBe(false);
-      expect(entities.some((item) => item['@type'] === 'FAQPage')).toBe(true);
+      expect(entities.some((item) => hasJsonLdType(item, 'WebApplication'))).toBe(false);
+      expect(entities.some((item) => hasJsonLdType(item, 'SoftwareApplication'))).toBe(false);
+      expect(entities.some((item) => hasJsonLdType(item, 'FAQPage'))).toBe(true);
     });
   });
 
@@ -134,11 +131,8 @@ test.describe('SEO', () => {
         await expect(robots).not.toHaveAttribute('content', /noindex/i);
       }
 
-      const structuredData = (await page.locator('script[type="application/ld+json"]').allTextContents()).map(
-        (content) => JSON.parse(content) as { '@type'?: string; '@graph'?: Array<Record<string, unknown>> },
-      );
-      const entities = structuredData.flatMap((entry) => entry['@graph'] ?? [entry]);
-      const breadcrumb = entities.find((entry) => entry['@type'] === 'BreadcrumbList') as
+      const entities = parseJsonLdEntities(await page.locator('script[type="application/ld+json"]').allTextContents());
+      const breadcrumb = entities.find((entry) => hasJsonLdType(entry, 'BreadcrumbList')) as
         | { itemListElement?: Array<{ position?: number; name?: string; item?: string }> }
         | undefined;
 

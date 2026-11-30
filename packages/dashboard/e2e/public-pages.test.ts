@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { hasJsonLdType, parseJsonLdEntities } from './json-ld';
 import { defaultMessages, messagesByLocale } from './test-messages';
 
 /**
@@ -36,11 +37,9 @@ test.describe('公共内容页', () => {
     expect(response?.status()).toBe(200);
 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    const structuredData = (await page.locator('script[type="application/ld+json"]').allTextContents()).map(
-      (content) => JSON.parse(content) as { '@type'?: string; '@graph'?: Array<Record<string, unknown>> },
-    );
-    const entities = structuredData.flatMap((entry) => entry['@graph'] ?? [entry]);
-    expect(entities.some((entity) => entity['@type'] === 'BlogPosting')).toBe(true);
+    // 文章实体同时声明 Article 与 BlogPosting（issue #25），@type 是数组，不能按字符串严格比较。
+    const entities = parseJsonLdEntities(await page.locator('script[type="application/ld+json"]').allTextContents());
+    expect(entities.some((entity) => hasJsonLdType(entity, 'BlogPosting'))).toBe(true);
   });
 
   test('不存在的 slug 返回 404，而不是 200 的 soft 404', async ({ page }) => {
