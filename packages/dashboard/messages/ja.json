@@ -71,7 +71,7 @@
     "footnote": "OpenAI互換モードとネイティブAPIパススルーの両方に対応 — 機能の損失なし",
     "zaiDesc": "Zhipu GLM flagship reasoning and coding models at list price",
     "qwenDesc": "Alibaba Qwen Max/Plus and Qwen3 MoE models at list price",
-    "minimaxDesc": "MiniMax M2/M3 series for fast and cost-effective inference",
+    "minimaxDesc": "MiniMax M4 はネイティブマルチモーダル・1M コンテキスト、速度とコスト効率を両立",
     "metaDesc": "Meta自社 Muse Spark、軽量でコスト効率",
     "viewAll": "View all models →"
   },

@@ -184,6 +184,16 @@ D1_ERROR: Network connection lost.
 
 **运营须知**：网关路由已经能转发这些 model id，但真实调用能否成功取决于 CF AI Gateway 上游是否已对这几个具体 model id 开通访问——本项目侧无法验证，接入当天未做真实调用冒烟，只验证了 format/typecheck/单测/构建。
 
+### MiniMax M4 接入与 Gemini 4 Argon 下线（2026-12-05）
+
+**决策**：`minimax-m4` 作为纯目录数据接入种子库（`provider: 'minimax'`、`upstream_model_id: 'minimax-m4'`），复用既有 `callMinimax` → `callViaOpenCodeGo` 订阅链路，未新增任何 provider 专属代码路径。MiniMax provider 只有 OpenCode Go 订阅出口，没有官方直连路径（见下方「订阅优先语义」）。上游 model id 用 Go 侧的小写名 `minimax-m4`，不是官方端的 `MiniMax-M4`。
+
+**定价**：官方 Pay-as-you-go（$/1M tokens）input $0.80 / output $3.10，Prompt 缓存读 $0.05（6.25% input），无 cache write、无长上下文档位（1M 上下文全程同价）。`markupRate=1`，与同 provider 的 `minimax-m3` / `minimax-m3.1-flash` 一致。思考深度由上游 `reasoning_effort`（low / medium / high / xhigh / max）控制，透传即可，不要在网关层做映射。
+
+**Gemini 4 Argon 下线**：上游已把 `gemini-4-argon` 标记为 deprecated，故从种子库与营销页移除。**注意**：seed SQL 是 `INSERT ... ON CONFLICT DO UPDATE`，删行必须单独执行 `DELETE FROM models WHERE id = 'gemini-4-argon'`，否则线上 D1 里的旧行仍会出现在 `/models` 与 `GET /v1/models`；改完还要清 KV `models:catalog`。
+
+**踩坑**：`packages/dashboard/seed-models.sql` 在 0031 清理 dot/hyphen 别名行时没有同步重新生成，一直保留着会被 `models_normalized_id_unique` 唯一索引拒绝的别名行。两份 SQL 都应由 `node packages/app/scripts/print-seed-sql.ts` 生成，不要手改。
+
 ### 模型 ID 别名（dot/hyphen）不写入 models 表
 
 **决策**：`claude-sonnet-5.5` / `gemini-3-8-flash` 这类与规范 ID 只差 `.` 和 `-` 的写法，靠 `ModelCatalogService.getById` 的归一化解析（全量替换、末段版本号、中间段版本号），不作为独立行落库。

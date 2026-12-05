@@ -98,6 +98,20 @@ export const OTHER_MODELS: NewModel[] = [
     cacheWritePrice: null,
     ...NO_LONG_CONTEXT,
   },
+  // MiniMax M4（2026-12-03 发布）：2.74T 总参数 / 66B 激活的原生多模态旗舰，1M 上下文，
+  // 面向长程编码与 Agent 任务；思考深度可调（low ~ max）
+  // 官方 Pay-as-you-go 定价：input $0.80 / output $3.10，Prompt 缓存读 $0.05（6.25% input）
+  {
+    id: 'minimax-m4',
+    provider: 'minimax',
+    upstreamModelId: 'minimax-m4',
+    inputPrice: 0.8,
+    outputPrice: 3.1,
+    markupRate: 1,
+    cachedInputPrice: 0.05,
+    cacheWritePrice: null,
+    ...NO_LONG_CONTEXT,
+  },
   {
     id: 'minimax-m3',
     provider: 'minimax',

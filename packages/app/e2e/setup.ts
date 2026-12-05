@@ -149,7 +149,7 @@ await db.batch([
     "INSERT OR IGNORE INTO models (id, provider, upstream_model_id, input_price, output_price, markup_rate, cached_input_price) VALUES ('gemini-4-hydrogen', 'google-ai-studio', 'gemini-4-hydrogen', 1.5, 7.5, 1, 0.075)",
   ),
   db.prepare(
-    "INSERT OR IGNORE INTO models (id, provider, upstream_model_id, input_price, output_price, markup_rate, cached_input_price) VALUES ('gemini-4-argon', 'google-ai-studio', 'gemini-4-argon', 2, 10, 1, 0.1)",
+    "INSERT OR IGNORE INTO models (id, provider, upstream_model_id, input_price, output_price, markup_rate, cached_input_price) VALUES ('minimax-m4', 'minimax', 'minimax-m4', 0.8, 3.1, 1, 0.05)",
   ),
   db.prepare(
     "INSERT OR IGNORE INTO models (id, provider, upstream_model_id, input_price, output_price, markup_rate, cached_input_price) VALUES ('gemini-3.8-flash', 'google-ai-studio', 'gemini-3.8-flash', 0.75, 3.75, 1, 0.075)",

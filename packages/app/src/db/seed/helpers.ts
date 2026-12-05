@@ -88,7 +88,7 @@ export function anthropicCache2_5Percent(inputPrice: number) {
   };
 }
 
-/** gemini：cache 命中 ~10% input（官方按模型而异，大部分为 10%，Argon 单独为 5%） */
+/** gemini：cache 命中 ~10% input（官方按模型而异） */
 export function geminiCache(inputPrice: number) {
   return {
     cachedInputPrice: round(inputPrice * 0.1),

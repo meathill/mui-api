@@ -71,7 +71,7 @@
     "footnote": "同时支持 OpenAI 兼容模式和各厂商原生 API 透传，不丢失任何功能",
     "zaiDesc": "智谱 GLM 旗舰推理与代码模型，按原厂价直通",
     "qwenDesc": "阿里千问 Max/Plus 及 Qwen3 MoE 模型，按原厂价直通",
-    "minimaxDesc": "MiniMax M 系列，兼顾速度与性价比",
+    "minimaxDesc": "MiniMax M4 原生多模态旗舰，1M 上下文兼顾速度与性价比",
     "metaDesc": "Meta 自研 Muse Spark 模型，轻量高性价比",
     "viewAll": "查看全部模型 →"
   },

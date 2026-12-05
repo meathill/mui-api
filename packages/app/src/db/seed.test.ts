@@ -31,4 +31,19 @@ describe('模型种子数据', () => {
 
     expect(duplicates).toEqual([]);
   });
+
+  it('MiniMax M4 定价与官方 Pay-as-you-go 一致（$0.80 / $3.10 / 缓存读 $0.05）', () => {
+    const m4 = SEED_MODELS.find((model) => model.id === 'minimax-m4');
+    expect(m4).toBeDefined();
+    expect(m4?.provider).toBe('minimax');
+    expect(m4?.upstreamModelId).toBe('minimax-m4');
+    expect(m4?.inputPrice).toBe(0.8);
+    expect(m4?.outputPrice).toBe(3.1);
+    expect(m4?.cachedInputPrice).toBe(0.05);
+  });
+
+  it('已下线模型不再留在种子数据里（Gemini 4 Argon 上游 deprecated）', () => {
+    const retired = SEED_MODELS.filter((model) => model.id === 'gemini-4-argon');
+    expect(retired).toEqual([]);
+  });
 });

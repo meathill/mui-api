@@ -52,6 +52,21 @@
 - [ ] 观察 Clarity 2–3 天：确认「点 Start free → 退回」模式消失后关闭 issue #24
 - 遗留（已记 TODO）：直接访问 `/register` 的 TTFB 冷启动与边缘缓存；`NextIntlClientProvider` 全量 messages 注入
 
+## 进行中：接入 MiniMax M4、下线 Gemini 4 Argon（2026-12-05）
+
+目标：把上游新旗舰 MiniMax M4 接入模型目录，同时清理已被官方标记 deprecated 的 Gemini 4 Argon。
+
+- [x] 定价核对：官方 Pay-as-you-go input $0.80 / output $3.10 / 缓存读 $0.05（1M 上下文，无长上下文档位）
+- [x] `seed/others.ts` 新增 `minimax-m4`（`provider: minimax`，复用 Go 订阅链路，无新代码路径）
+- [x] `seed/google.ts` 移除 `gemini-4-argon`，`helpers.ts` 同步修正 Gemini 缓存注释
+- [x] 重新生成 `seed-models.sql` 与 `packages/dashboard/seed-models.sql`（dashboard 副本此前漏了 0031 别名行清理，一并对齐）
+- [x] 单测：`seed.test.ts`（M4 定价 + Argon 已移除）、`model-catalog-service.test.ts`（M4 取回、Argon 断言清理）
+- [x] e2e fixture：`packages/app/e2e/setup.ts` 换掉 Argon 插入行
+- [x] 营销页：Google 卡片去掉 Argon，新增 MiniMax 卡片（复用已有 `minimaxDesc`），8 种语言文案同步
+- [x] `DEV_NOTE.md` 记录接入决策与「seed 删行要单独 DELETE」的坑
+- [x] 一次性 D1 脚本已执行（新增 M4 行 + 元数据、删除 Argon 行），KV `models:catalog` 已清理；线上 `/api/models` 验收 85 个模型、含 `minimax-m4`、无 `gemini-4-argon`，临时脚本已删除
+- [ ] 中文解读博文（muicv CMS）本次不写
+
 ## 待办 / 后续规划
 
 - **GPT-6.2 Astra 与 Sol 多语言博文翻译**：中文版已于 2026-11-18 首发上线（ID 219，`gpt-6-2-astra-sol-released`）。待用户审阅批准后，按规范跟进其余 7 种语言（en/ja/de/fr/es/pt/th）的母语级翻译发布。

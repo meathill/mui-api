@@ -66,8 +66,16 @@ export function ModelsSection() {
       name: 'Google',
       color:
         'bg-[var(--brand-corgi)]/25 text-[var(--brand-ink)] border border-[var(--brand-yellow-deep)]/40 dark:bg-[var(--brand-yellow-warm)]/15 dark:text-[var(--brand-cream)] dark:border-[var(--brand-yellow-warm)]/30',
-      models: ['Gemini 4 Carbon', 'Gemini 4 Argon', 'Gemini 4 Hydrogen', 'Gemini 3.8 Flash', 'Gemini 3.5 Flash-Lite'],
+      models: ['Gemini 4 Carbon', 'Gemini 4 Hydrogen', 'Gemini 3.8 Flash', 'Gemini 3.5 Flash-Lite'],
       description: t('googleDesc'),
+    },
+    {
+      id: 'minimax',
+      name: 'MiniMax',
+      color:
+        'bg-teal-500/10 text-teal-800 border border-teal-500/30 dark:bg-teal-500/20 dark:text-teal-300 dark:border-teal-400/30',
+      models: ['MiniMax M4', 'MiniMax M3', 'MiniMax M3.1 Flash'],
+      description: t('minimaxDesc'),
     },
     {
       id: 'xiaomi-mimo',

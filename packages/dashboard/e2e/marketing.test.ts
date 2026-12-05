@@ -36,7 +36,7 @@ test.describe('营销页面', () => {
 
     // Issue #17：卡片是真实链接，点击直达 /models?provider=<id>
     const providerCards = modelsSection.locator('.grid > a');
-    await expect(providerCards).toHaveCount(9);
+    await expect(providerCards).toHaveCount(10);
     await expect(providerCards.first()).toHaveAttribute('href', /\/models\?provider=/);
     await expect(modelsSection.getByRole('link', { name: defaultMessages.models.viewAll })).toBeVisible();
 

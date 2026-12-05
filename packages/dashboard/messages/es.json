@@ -71,7 +71,7 @@
     "footnote": "Compatible con modo OpenAI y paso nativo de API — sin pérdida de funcionalidades",
     "zaiDesc": "Zhipu GLM flagship reasoning and coding models at list price",
     "qwenDesc": "Alibaba Qwen Max/Plus and Qwen3 MoE models at list price",
-    "minimaxDesc": "MiniMax M2/M3 series for fast and cost-effective inference",
+    "minimaxDesc": "MiniMax M4, flagship multimodal nativo con 1M de contexto: rápido y económico",
     "metaDesc": "Modelo Muse Spark de Meta, ligero y económico",
     "viewAll": "View all models →"
   },

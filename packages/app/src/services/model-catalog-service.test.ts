@@ -183,13 +183,6 @@ describe('ModelCatalogService', () => {
       outputPrice: 3.75,
       cachedInputPrice: 0.075,
     });
-    const argon = makeModel('gemini-4-argon', {
-      provider: 'google-ai-studio',
-      upstreamModelId: 'gemini-4-argon',
-      inputPrice: 2,
-      outputPrice: 10,
-      cachedInputPrice: 0.1,
-    });
     const carbon = makeModel('gemini-4-carbon', {
       provider: 'google-ai-studio',
       upstreamModelId: 'gemini-4-carbon',
@@ -204,7 +197,7 @@ describe('ModelCatalogService', () => {
       outputPrice: 7.5,
       cachedInputPrice: 0.075,
     });
-    const { kv } = makeMockKv([flash, argon, carbon, hydrogen]);
+    const { kv } = makeMockKv([flash, carbon, hydrogen]);
     const { db } = makeMockDb([]);
     const service = new ModelCatalogService(kv, db);
 
@@ -216,11 +209,6 @@ describe('ModelCatalogService', () => {
     expect(foundByHyphen).not.toBeNull();
     expect(foundByHyphen?.id).toBe('gemini-3.8-flash');
 
-    const foundArgon = await service.getById('gemini-4-argon');
-    expect(foundArgon).not.toBeNull();
-    expect(foundArgon?.id).toBe('gemini-4-argon');
-    expect(foundArgon?.cachedInputPrice).toBe(0.1);
-
     const foundCarbon = await service.getById('gemini-4-carbon');
     expect(foundCarbon).not.toBeNull();
     expect(foundCarbon?.id).toBe('gemini-4-carbon');
@@ -230,6 +218,28 @@ describe('ModelCatalogService', () => {
     expect(foundHydrogen).not.toBeNull();
     expect(foundHydrogen?.id).toBe('gemini-4-hydrogen');
     expect(foundHydrogen?.cachedInputPrice).toBe(0.075);
+  });
+
+  it('支持 MiniMax M4：按 id 取回官方定价与 provider', async () => {
+    const m4 = makeModel('minimax-m4', {
+      provider: 'minimax',
+      upstreamModelId: 'minimax-m4',
+      inputPrice: 0.8,
+      outputPrice: 3.1,
+      cachedInputPrice: 0.05,
+    });
+    const { kv } = makeMockKv([m4]);
+    const { db } = makeMockDb([]);
+    const service = new ModelCatalogService(kv, db);
+
+    const found = await service.getById('minimax-m4');
+    expect(found).not.toBeNull();
+    expect(found?.id).toBe('minimax-m4');
+    expect(found?.provider).toBe('minimax');
+    expect(found?.upstreamModelId).toBe('minimax-m4');
+    expect(found?.inputPrice).toBe(0.8);
+    expect(found?.outputPrice).toBe(3.1);
+    expect(found?.cachedInputPrice).toBe(0.05);
   });
 
   it('支持 OpenAI GPT-6.2 Astra / Sol 与短别名及 dot/hyphen 互通', async () => {

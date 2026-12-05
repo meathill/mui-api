@@ -29,19 +29,6 @@ export const GOOGLE_MODELS: NewModel[] = [
     cacheWritePrice: null,
     ...NO_LONG_CONTEXT,
   },
-  // Gemini 4 Argon（旗舰推理大模型，支持 1M tokens 长上下文生成与复杂多步骤智能体）：
-  // 官方 Standard 限时定价（2026-11-30 前）：input $2.00 / output $10.00，隐式缓存 $0.10（5% input）
-  {
-    id: 'gemini-4-argon',
-    provider: 'google-ai-studio',
-    upstreamModelId: 'gemini-4-argon',
-    inputPrice: 2,
-    outputPrice: 10,
-    markupRate: 1,
-    cachedInputPrice: 0.1,
-    cacheWritePrice: null,
-    ...NO_LONG_CONTEXT,
-  },
   // Gemini 3.8 Flash（高智力 Flash 模型，专为长程软件工程与企业级智能体工作流设计）：
   // 官方 Standard 限时定价（2026-12-31 前）：input $0.75 / output $3.75，缓存读 $0.075（10% input）
   {
