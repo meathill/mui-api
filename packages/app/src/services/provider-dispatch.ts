@@ -21,7 +21,9 @@ import {
   type ChatCompletionMeta,
   toOpenAIChatChunks,
   toOpenAIChatCompletion,
+  toOpenAIImageResponse,
   translateChatRequest,
+  translateImageRequest,
 } from './gemini-compat';
 import { callOpenCodeGo } from './opencode-go';
 import {
@@ -307,6 +309,32 @@ export async function callGemini(env: CloudflareBindings, upstreamModel: string,
 
   const resp = await ai.models.generateContent(args);
   return new Response(JSON.stringify(toOpenAIChatCompletion(resp as never, meta)), {
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+/**
+ * Gemini 生图调用：接收 OpenAI /v1/images/generations 请求体，
+ * 翻译为 Gemini generateContent（responseModalities: ['IMAGE']）并返回 OpenAI b64_json 格式。
+ */
+export async function callGeminiImageGeneration(
+  env: CloudflareBindings,
+  upstreamModel: string,
+  body: AnyBody,
+): Promise<Response> {
+  const ai = new GoogleGenAI({
+    apiKey: env.CF_AIG_TOKEN,
+    httpOptions: {
+      baseUrl: aiGatewayBase(env, 'google-ai-studio'),
+    },
+  });
+  const { contents, config } = translateImageRequest(body);
+  const resp = await ai.models.generateContent({
+    model: upstreamModel,
+    contents: contents as never,
+    config: config as never,
+  });
+  return new Response(JSON.stringify(toOpenAIImageResponse(resp as never, upstreamModel)), {
     headers: { 'Content-Type': 'application/json' },
   });
 }

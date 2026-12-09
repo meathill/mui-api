@@ -145,6 +145,29 @@ export const MANUAL_METADATA: Record<string, Omit<Resolved, 'model' | 'source'>>
       },
     },
   },
+  'gemini-nano-banana-3': {
+    displayName: 'Nano Banana 3',
+    contextLength: 65536,
+    maxOutputTokens: 32768,
+    metadata: {
+      description:
+        "Google's latest image generation and editing model with object-level editing, layer splitting, layered SVGs, and native transparency",
+      family: 'gemini-image',
+      attachment: true,
+      reasoning: false,
+      toolCall: false,
+      temperature: true,
+      structuredOutput: false,
+      openWeights: false,
+      knowledge: '2026-06',
+      releaseDate: '2026-12-08',
+      lastUpdated: '2026-12-08',
+      modalities: {
+        input: ['text', 'image', 'video'],
+        output: ['image', 'text'],
+      },
+    },
+  },
   'gemini-4-carbon': {
     displayName: 'Gemini 4 Carbon',
     contextLength: 1048576,

@@ -10,6 +10,7 @@ import {
   callAnthropicCompat,
   callDeepSeek,
   callGemini,
+  callGeminiImageGeneration,
   callGrokEndpoint,
   callHy,
   callLongcat,
@@ -201,11 +202,20 @@ openai.post('/images/generations', async (c) => {
   const accessError = await assertBillableAccess(c, services, modelId);
   if (accessError) return accessError;
 
-  if (modelConfig.provider !== 'openai' && modelConfig.provider !== 'grok') {
-    return badRequest(c, '图片生成接口目前仅支持 openai / grok provider');
+  if (
+    modelConfig.provider !== 'openai' &&
+    modelConfig.provider !== 'grok' &&
+    modelConfig.provider !== 'google-ai-studio'
+  ) {
+    return badRequest(c, '图片生成接口目前仅支持 openai / grok / google-ai-studio provider');
   }
 
   try {
+    if (modelConfig.provider === 'google-ai-studio') {
+      const upstream = await callGeminiImageGeneration(c.env, upstreamModel, body);
+      return proxyOpenAIImageResponse(c, services, upstream, modelId, modelPricing);
+    }
+
     if (modelConfig.provider === 'grok') {
       const parsed = parseGrokImageGenerationRequest(body, upstreamModel);
       if ('error' in parsed) return badRequest(c, parsed.error);
