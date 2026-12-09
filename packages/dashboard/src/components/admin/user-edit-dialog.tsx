@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import type { FormEvent } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -15,31 +15,52 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
-import type { UserInfo } from '@/lib/api';
-
-export interface EditFormData {
-  maxConcurrency: string;
-  rateMultiplier: string;
-}
+import { toastManager } from '@/components/ui/toast';
+import { api, type UserInfo } from '@/lib/api';
 
 export function UserEditDialog({
   open,
   onOpenChange,
-  editingUser,
-  editForm,
-  onChangeField,
-  onSubmit,
-  pending = false,
+  user,
+  onSuccess,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  editingUser: UserInfo | null;
-  editForm: EditFormData;
-  onChangeField: (field: keyof EditFormData, value: string) => void;
-  onSubmit: (e: FormEvent) => void;
-  pending?: boolean;
+  user: UserInfo | null;
+  onSuccess: () => void;
 }) {
   const t = useTranslations('adminUsers');
+  const te = useTranslations('errors');
+  const [maxConcurrency, setMaxConcurrency] = useState('3');
+  const [rateMultiplier, setRateMultiplier] = useState('1');
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (open && user) {
+      setMaxConcurrency(String(user.maxConcurrency));
+      setRateMultiplier(String(user.rateMultiplier));
+    }
+  }, [open, user]);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+
+    setPending(true);
+    try {
+      await Promise.all([
+        api.setConcurrency(user.userId, Number(maxConcurrency)),
+        api.setRateMultiplier(user.userId, Number(rateMultiplier)),
+      ]);
+      toastManager.add({ title: te('updateSuccess'), type: 'success' });
+      onOpenChange(false);
+      onSuccess();
+    } catch (err) {
+      toastManager.add({ title: err instanceof Error ? err.message : te('operationFailed'), type: 'error' });
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -47,17 +68,17 @@ export function UserEditDialog({
       <DialogPopup>
         <DialogHeader>
           <DialogTitle>{t('editUser')}</DialogTitle>
-          <DialogDescription>{editingUser?.email}</DialogDescription>
+          <DialogDescription>{user?.email}</DialogDescription>
         </DialogHeader>
-        <form id="user-edit-form" onSubmit={onSubmit} className="grid grid-cols-2 gap-4 px-6">
+        <form id="user-edit-form" onSubmit={handleSubmit} className="grid grid-cols-2 gap-4 px-6">
           <div>
             <label className="block text-xs text-muted-foreground mb-1">{t('maxConcurrency')}</label>
             <Input
               type="number"
               min="1"
               max="100"
-              value={editForm.maxConcurrency}
-              onChange={(e) => onChangeField('maxConcurrency', e.target.value)}
+              value={maxConcurrency}
+              onChange={(e) => setMaxConcurrency(e.target.value)}
               required
             />
           </div>
@@ -67,8 +88,8 @@ export function UserEditDialog({
               type="number"
               step="0.01"
               min="0"
-              value={editForm.rateMultiplier}
-              onChange={(e) => onChangeField('rateMultiplier', e.target.value)}
+              value={rateMultiplier}
+              onChange={(e) => setRateMultiplier(e.target.value)}
               required
             />
             <p className="text-xs text-muted-foreground mt-1">{t('rateMultiplierHint')}</p>

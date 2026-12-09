@@ -80,7 +80,7 @@ export function UserBalanceAdjustDialog({ open, onOpenChange, user, onSuccess }:
         <DialogHeader>
           <DialogTitle>{t('adjustBalance')}</DialogTitle>
           <DialogDescription>
-            {user?.email} · {tu('colBalance')}: ${user?.balance.toFixed(4) ?? '-'}
+            {user?.email} · {tu('colBalance')}: $${user?.balance.toFixed(4) ?? '-'}
           </DialogDescription>
         </DialogHeader>
         <form id="balance-adjust-form" onSubmit={handleSubmit} className="grid gap-4 px-6">

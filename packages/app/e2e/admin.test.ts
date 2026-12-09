@@ -102,6 +102,23 @@ describe('管理员接口', () => {
   });
 
   describe('账户暂停/恢复', () => {
+    it('可以禁用用户', async () => {
+      const userId = 'admin-suspend-user';
+      await env.KV.put(`user:${userId}`, JSON.stringify({ balance: 10, concurrency: 0, isSuspended: false }), {
+        metadata: { email: `${userId}@test.com`, createdAt: new Date().toISOString() },
+      });
+
+      const res = await SELF.fetch('http://localhost/admin/suspend-user', {
+        method: 'POST',
+        headers: { 'X-Admin-Secret': ADMIN_SECRET, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      });
+
+      expect(res.status).toBe(200);
+      const mirrored = await env.KV.get<{ isSuspended: boolean }>(`user:${userId}`, 'json');
+      expect(mirrored?.isSuspended).toBe(true);
+    });
+
     it('可以解除用户暂停', async () => {
       const userId = 'admin-unsuspend-user';
       await env.KV.put(`user:${userId}`, JSON.stringify({ balance: 10, concurrency: 0, isSuspended: true }), {

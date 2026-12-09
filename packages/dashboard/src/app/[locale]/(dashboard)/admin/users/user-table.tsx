@@ -1,11 +1,20 @@
 'use client';
 
-import { ArrowDown, ArrowsDownUp, ArrowUp } from '@phosphor-icons/react';
+import {
+  ArrowDown,
+  ArrowsDownUp,
+  ArrowUp,
+  CheckCircle,
+  CurrencyDollar,
+  PencilSimple,
+  Prohibit,
+} from '@phosphor-icons/react';
 import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tooltip, TooltipPopup, TooltipTrigger } from '@/components/ui/tooltip';
 import { Link } from '@/i18n/navigation';
 import type { UserInfo } from '@/lib/api';
 
@@ -37,7 +46,9 @@ export function UserTable({
   sortDirection,
   onSort,
   onEdit,
+  onSuspend,
   onUnsuspend,
+  onAdjustBalance,
   hasSearch,
 }: {
   users: UserInfo[];
@@ -45,7 +56,9 @@ export function UserTable({
   sortDirection: SortDirection;
   onSort: (field: SortField) => void;
   onEdit: (user: UserInfo) => void;
+  onSuspend: (user: UserInfo) => void;
   onUnsuspend: (user: UserInfo) => void;
+  onAdjustBalance: (user: UserInfo) => void;
   hasSearch: boolean;
 }) {
   const t = useTranslations('adminUsers');
@@ -81,7 +94,11 @@ export function UserTable({
         <TableBody>
           {users.map((user) => (
             <TableRow key={user.userId}>
-              <TableCell>{user.email}</TableCell>
+              <TableCell>
+                <Link prefetch={false} href={`/admin/users/${user.userId}`} className="hover:underline">
+                  {user.email}
+                </Link>
+              </TableCell>
               <TableCell className="text-right font-mono">${user.balance.toFixed(4)}</TableCell>
               <TableCell className="text-right">
                 {user.rateMultiplier !== 1 ? (
@@ -103,24 +120,67 @@ export function UserTable({
                   <Badge variant="secondary">{t('normal')}</Badge>
                 )}
               </TableCell>
-              <TableCell className="text-center space-x-1">
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  render={
-                    <Link prefetch={false} href={`/admin/users/${user.userId}`}>
-                      {t('viewDetail')}
-                    </Link>
-                  }
-                />
-                <Button variant="ghost" size="xs" onClick={() => onEdit(user)}>
-                  {t('edit')}
-                </Button>
-                {user.isSuspended && (
-                  <Button variant="ghost" size="xs" onClick={() => onUnsuspend(user)}>
-                    {t('unsuspend')}
-                  </Button>
-                )}
+              <TableCell className="text-center">
+                <div className="flex items-center justify-center gap-1">
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button variant="ghost" size="icon-xs" aria-label={t('edit')} onClick={() => onEdit(user)}>
+                          <PencilSimple />
+                        </Button>
+                      }
+                    />
+                    <TooltipPopup>{t('edit')}</TooltipPopup>
+                  </Tooltip>
+                  {user.isSuspended ? (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={t('unsuspend')}
+                            onClick={() => onUnsuspend(user)}
+                          >
+                            <CheckCircle />
+                          </Button>
+                        }
+                      />
+                      <TooltipPopup>{t('unsuspend')}</TooltipPopup>
+                    </Tooltip>
+                  ) : (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={t('suspend')}
+                            onClick={() => onSuspend(user)}
+                          >
+                            <Prohibit />
+                          </Button>
+                        }
+                      />
+                      <TooltipPopup>{t('suspend')}</TooltipPopup>
+                    </Tooltip>
+                  )}
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={t('adjustBalance')}
+                          onClick={() => onAdjustBalance(user)}
+                        >
+                          <CurrencyDollar />
+                        </Button>
+                      }
+                    />
+                    <TooltipPopup>{t('adjustBalance')}</TooltipPopup>
+                  </Tooltip>
+                </div>
               </TableCell>
             </TableRow>
           ))}

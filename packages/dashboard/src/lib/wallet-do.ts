@@ -61,6 +61,10 @@ export async function addWalletBalance(
   return callWallet(wallet, userId, '/add', { amount });
 }
 
+export async function suspendWalletUser(wallet: DurableObjectNamespace, userId: string): Promise<WalletRecord> {
+  return callWallet(wallet, userId, '/suspend', {});
+}
+
 export async function unsuspendWalletUser(wallet: DurableObjectNamespace, userId: string): Promise<WalletRecord> {
   return callWallet(wallet, userId, '/unsuspend', {});
 }

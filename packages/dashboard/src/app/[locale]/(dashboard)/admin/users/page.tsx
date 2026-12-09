@@ -5,6 +5,8 @@ import { MagnifyingGlass } from '@phosphor-icons/react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { TableSkeleton } from '@/components/admin/admin-skeletons';
+import { UserBalanceAdjustDialog } from '@/components/admin/user-balance-adjust-dialog';
+import { UserEditDialog } from '@/components/admin/user-edit-dialog';
 import { PageHeader } from '@/components/page-header';
 import { Spinner } from '@/components/ui/spinner';
 import { toastManager } from '@/components/ui/toast';
@@ -23,7 +25,6 @@ import { Input } from '@/components/ui/input';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import { Link } from '@/i18n/navigation';
 import { api, type Pagination, type UserInfo } from '@/lib/api';
-import { type EditFormData, UserEditDialog } from './user-edit-dialog';
 import { type SortDirection, type SortField, UserTable } from './user-table';
 
 const PAGE_SIZE = 20;
@@ -56,8 +57,15 @@ export default function UsersPage() {
   // 编辑弹窗
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserInfo | null>(null);
-  const [editForm, setEditForm] = useState<EditFormData>({ maxConcurrency: '3', rateMultiplier: '1' });
-  const [saving, setSaving] = useState(false);
+
+  // 调整余额弹窗
+  const [adjustDialogOpen, setAdjustDialogOpen] = useState(false);
+  const [adjustingUser, setAdjustingUser] = useState<UserInfo | null>(null);
+
+  // 禁用确认弹窗
+  const [suspendDialogOpen, setSuspendDialogOpen] = useState(false);
+  const [suspendingUser, setSuspendingUser] = useState<UserInfo | null>(null);
+  const [suspending, setSuspending] = useState(false);
 
   // 错误弹窗
   const [errorDialogOpen, setErrorDialogOpen] = useState(false);
@@ -153,32 +161,26 @@ export default function UsersPage() {
 
   function handleEdit(user: UserInfo) {
     setEditingUser(user);
-    setEditForm({
-      maxConcurrency: String(user.maxConcurrency),
-      rateMultiplier: String(user.rateMultiplier),
-    });
     setEditDialogOpen(true);
   }
 
-  async function handleEditSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!editingUser) return;
+  function handleAdjustBalance(user: UserInfo) {
+    setAdjustingUser(user);
+    setAdjustDialogOpen(true);
+  }
 
-    const maxConcurrency = Number(editForm.maxConcurrency);
-    const rateMultiplier = Number(editForm.rateMultiplier);
-    setSaving(true);
+  async function handleSuspend() {
+    if (!suspendingUser) return;
+    setSuspending(true);
     try {
-      await Promise.all([
-        api.setConcurrency(editingUser.userId, maxConcurrency),
-        api.setRateMultiplier(editingUser.userId, rateMultiplier),
-      ]);
-      toastManager.add({ title: te('updateSuccess'), type: 'success' });
+      await api.suspendUser(suspendingUser.userId);
+      setSuspendDialogOpen(false);
       loadUsers();
-      setEditDialogOpen(false);
     } catch (err) {
-      toastManager.add({ title: err instanceof Error ? err.message : te('operationFailed'), type: 'error' });
+      setErrorMessage(err instanceof Error ? err.message : te('operationFailed'));
+      setErrorDialogOpen(true);
     } finally {
-      setSaving(false);
+      setSuspending(false);
     }
   }
 
@@ -210,15 +212,40 @@ export default function UsersPage() {
       </AlertDialog>
 
       {/* 编辑弹窗 */}
-      <UserEditDialog
-        open={editDialogOpen}
-        onOpenChange={setEditDialogOpen}
-        editingUser={editingUser}
-        editForm={editForm}
-        onChangeField={(field, value) => setEditForm((prev) => ({ ...prev, [field]: value }))}
-        onSubmit={handleEditSubmit}
-        pending={saving}
+      <UserEditDialog open={editDialogOpen} onOpenChange={setEditDialogOpen} user={editingUser} onSuccess={loadUsers} />
+
+      {/* 调整余额弹窗 */}
+      <UserBalanceAdjustDialog
+        open={adjustDialogOpen}
+        onOpenChange={setAdjustDialogOpen}
+        user={adjustingUser}
+        onSuccess={loadUsers}
       />
+
+      {/* 禁用确认弹窗 */}
+      <AlertDialog open={suspendDialogOpen} onOpenChange={setSuspendDialogOpen}>
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('confirmSuspendTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('confirmSuspendDescription', { email: suspendingUser?.email ?? '' })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose
+              render={
+                <Button variant="outline" disabled={suspending}>
+                  {tc('cancel')}
+                </Button>
+              }
+            />
+            <Button variant="destructive" onClick={handleSuspend} disabled={suspending}>
+              {suspending && <Spinner className="mr-2 size-4" />}
+              {t('suspend')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
 
       {/* 充值 */}
       <Card className="p-4 mb-4">
@@ -286,7 +313,12 @@ export default function UsersPage() {
             sortDirection={sortDirection}
             onSort={handleSort}
             onEdit={handleEdit}
+            onSuspend={(user) => {
+              setSuspendingUser(user);
+              setSuspendDialogOpen(true);
+            }}
             onUnsuspend={handleUnsuspend}
+            onAdjustBalance={handleAdjustBalance}
             hasSearch={!!debouncedSearch}
           />
 
