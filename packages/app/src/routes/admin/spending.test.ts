@@ -1,9 +1,10 @@
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getGlobalConfigMock, setGlobalConfigMock, unsuspendMock } = vi.hoisted(() => ({
+const { getGlobalConfigMock, setGlobalConfigMock, suspendMock, unsuspendMock } = vi.hoisted(() => ({
   getGlobalConfigMock: vi.fn(),
   setGlobalConfigMock: vi.fn(),
+  suspendMock: vi.fn(),
   unsuspendMock: vi.fn(),
 }));
 
@@ -16,6 +17,7 @@ vi.mock('../../services/kv-service', () => ({
 
 vi.mock('../../services/wallet-service', () => ({
   WalletService: class {
+    suspend = suspendMock;
     unsuspend = unsuspendMock;
   },
 }));
@@ -126,6 +128,35 @@ describe('POST /set-spending-limit', () => {
       makeEnv(),
     );
     expect(res.status).toBe(400);
+  });
+});
+
+describe('POST /suspend-user', () => {
+  it('缺少 userId 时返回 400', async () => {
+    const res = await buildApp().request(
+      '/suspend-user',
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+      },
+      makeEnv(),
+    );
+    expect(res.status).toBe(400);
+    expect(suspendMock).not.toHaveBeenCalled();
+  });
+
+  it('成功时调用钱包禁用用户', async () => {
+    const res = await buildApp().request(
+      '/suspend-user',
+      {
+        method: 'POST',
+        body: JSON.stringify({ userId: 'user-1' }),
+      },
+      makeEnv(),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ success: true, userId: 'user-1' });
+    expect(suspendMock).toHaveBeenCalledWith('user-1');
   });
 });
 

@@ -46,6 +46,31 @@ spending.post('/set-spending-limit', async (c) => {
 });
 
 /**
+ * POST /admin/suspend-user
+ * 禁用（暂停）用户
+ */
+spending.post('/suspend-user', async (c) => {
+  const body = await c.req.json();
+  const { userId } = body as { userId: string };
+
+  if (!userId) {
+    return badRequest(c, 'userId 不能为空');
+  }
+
+  const db = c.get('db');
+  const walletService = new WalletService(c.env);
+
+  await walletService.suspend(userId);
+
+  await db
+    .update(spendingLimits)
+    .set({ isSuspended: true, updatedAt: new Date() })
+    .where(eq(spendingLimits.userId, userId));
+
+  return c.json({ success: true, userId });
+});
+
+/**
  * POST /admin/unsuspend-user
  * 解除用户暂停
  */

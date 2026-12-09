@@ -12,7 +12,7 @@ test.describe('管理员查看用户详情', () => {
 
     const row = page.locator('tr', { hasText: ADMIN_EMAIL });
     await expect(row).toBeVisible();
-    await row.getByRole('link', { name: defaultMessages.adminUsers.viewDetail }).click();
+    await row.getByRole('link', { name: ADMIN_EMAIL }).click();
 
     await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/);
     await expect(page.getByText(ADMIN_EMAIL).first()).toBeVisible();

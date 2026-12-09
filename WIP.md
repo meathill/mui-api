@@ -2,6 +2,19 @@
 
 进行中任务与近期规划。已完成任务的明细见 git log 与对应 GitHub issue 评论，不在此处保留归档。
 
+## 进行中：admin 用户管理操作优化（2026-12-09）
+
+目标：用户列表操作列改为图标按钮，补齐禁用与调整余额入口，详情页复用并发数/倍率编辑弹窗。
+
+- [x] 列表：删掉「详情」操作，邮箱改为详情页链接；编辑/禁用/调整余额改为图标 + tooltip
+- [x] 列表：新增禁用端点 `/api/admin/suspend-user`（WalletDO `/suspend` + 同步 `spending_limits`），禁用前二次确认
+- [x] 列表：调整余额复用 `UserBalanceAdjustDialog`；两个弹窗移到 `components/admin/` 共享
+- [x] 详情页：右上角新增「编辑」按钮，复用自包含的 `UserEditDialog`（并发数 + 倍率）
+- [x] `packages/app` 管理端补 `/suspend-user` 端点与单测，保持 API 对称
+- [x] 8 种语言文案同步；更新 e2e 入口断言，新增 `user-table` 组件测试
+- [x] 单测：dashboard 344 项、app 421 项通过；typecheck、两包 build 通过
+- [ ] 待用户验收后清理本节
+
 ## 进行中：issue #28 模型页/首页静态文本死点击与 rage click（2026-11-30）
 
 目标：消除 `/models` 价格/说明与首页 hero 文案的「看起来能点」暗示，让点击价格得到真实反馈。

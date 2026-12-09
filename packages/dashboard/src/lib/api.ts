@@ -89,6 +89,12 @@ export const adminApi = {
       body: JSON.stringify({ userId, monthlyLimit, alertThreshold }),
     }),
 
+  suspendUser: (userId: string) =>
+    request('/api/admin/suspend-user', {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    }),
+
   unsuspendUser: (userId: string) =>
     request('/api/admin/unsuspend-user', {
       method: 'POST',
