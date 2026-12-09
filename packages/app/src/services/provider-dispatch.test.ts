@@ -572,6 +572,32 @@ describe('callOpenAIEndpoint', () => {
     expect(init?.body).toBe(body);
   });
 
+  it('配置了 Gateway token 时优先走 AI Gateway，而不是直连', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const body = JSON.stringify({ model: 'gpt-6.1-terra', messages: [{ role: 'user', content: 'hi' }] });
+
+    await callOpenAIEndpoint(
+      {
+        CF_ACCOUNT_ID: 'test-account',
+        CF_GATEWAY_ID: 'test-gateway',
+        CF_AIG_TOKEN: 'test-aig-token',
+        OPENAI_API_KEY: 'test-openai-key',
+      } as CloudflareBindings,
+      '/chat/completions',
+      body,
+      { 'content-type': 'application/json' },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [input, init] = fetchMock.mock.calls[0];
+    expect(input).toBe('https://gateway.ai.cloudflare.com/v1/test-account/test-gateway/openai/chat/completions');
+    const headers = new Headers(init?.headers);
+    expect(headers.get('authorization')).toBe('Bearer test-aig-token');
+    expect(init?.body).toBe(body);
+  });
+
   it('直连 OpenAI Endpoint 并透传 gpt-6.2-astra 与 gpt-6.2-sol 请求', async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ ok: true }));
     vi.stubGlobal('fetch', fetchMock);
