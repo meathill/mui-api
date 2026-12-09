@@ -381,9 +381,13 @@ D1_ERROR: Network connection lost.
 
 **OpenNext**：incremental cache **2026-09-12（`e7f4785`）曾改为 `dummy`，2026-10-15（issue #14）已接回 R2**。dummy 期间的代价比当时评估的更重：预渲染 HTML 不从边缘出，**每个请求都在 Worker 里重新渲染**，实测 `/mcp-router`、`/ai-router` TTFB 2–3s、`x-nextjs-cache` 恒为 `MISS`，移动端 LCP 因此到 5s（Core Web Vitals 直接失败）。现在配置为 `withRegionalCache(r2IncrementalCache, { mode: 'long-lived' })` + `wrangler.jsonc` 的 `NEXT_INC_CACHE_R2_BUCKET` → `site-cache`：预渲染产物先走 Cache API（区域级），未命中再读 R2，都不命中才在 Worker 渲染并回写。回退方式：把 `incrementalCache` 改回 `'dummy'` 并摘掉 R2 绑定。`queue: doQueue` 只在有 durable 增量缓存时才有意义。不配 `tagCache`：代码里没有任何 `revalidateTag` / `revalidatePath` 调用，配上只会给每次缓存查找多一次 D1 往返，而且远端 `tag-cache` 库里并没有 `revalidations` 表（配上会每次报错）。将来真要做「后台一键刷新缓存」，需要同时加回 `NEXT_TAG_CACHE_D1` binding 并建好该表。远端 D1 资源本身不删除。
 
+**R2 增量缓存的 TTL 治理**：`site-cache` 桶已配置 lifecycle rule（前缀 `incremental-cache/`，7 天过期）——OpenNext 的 R2 key 形如 `incremental-cache/<buildId>/<hash>.cache`，每次部署换 buildId，旧条目不再可达；没有该规则会像 free-ai-api 的 KV 一样永久沉淀（2026-12 实测桶内 8908 个对象 / 1.59GB）。排查桶体积用 `wrangler r2 bucket info site-cache`（需设 `CLOUDFLARE_ACCOUNT_ID`），规则用 `wrangler r2 bucket lifecycle list site-cache` 查看。
+
+**长尾 ISR 新鲜度修正（参考 free-ai-api，2026-12-09）**：`open-next.config.ts` 现为 `withStoredRevalidate(withRegionalCache(r2IncrementalCache, ...))`。Next 16 判定页面条目是否过期时，revalidate 只从 prerender-manifest（具体路径）或进程内存取；运行时按需生成的路径（部署后新发布的博文、非默认 locale 的 `/blog/[slug]`）不在 manifest 里，Workers isolate 又频繁更替，于是回退到「1 秒过期」默认值，`export const revalidate = 86_400` 对它们实际无效，每次请求都触发后台重渲染。包装层（`src/lib/isr-freshness-cache.ts`）按条目自带的 `value.revalidate` 判定：TTL 内把 `lastModified` 报成 now 并写入剩余 `s-maxage`（供 `fixISRHeaders` 重算），真过期则原样交给 Next 的 SWR；构建期条目没有 `value.revalidate`，原样返回。**没有照搬 free-ai-api 的 tag 失效处理**：本项目不配 tag cache，将来接回时需在同一层补 `hasBeenRevalidated` 判定。
+
 **Workers Cache（2026-10-03 已评估，不开）**：`workers/cache` 要求 `wrangler.jsonc` 配 `cache.enabled` + 响应带 `Cache-Control`，两边 Worker 都没配，是有意为之——app 全是带 `Authorization` 的 POST/SSE，按文档自动 BYPASS，命中率为零，开了只多交请求费；dashboard 的静态资源目前不经过 Worker、免费，开了反而开始计费，而 `force-dynamic` 页本来也不发可缓存的 `Cache-Control`。唯一可能受益的是博客 OG 图（`connection()` 动态、每次重算），但它是单 entrypoint 下的个例，不值得为它全局开缓存。
 
-**兼容性边界**：Next 16.3 已弃用 `middleware.ts`，但 OpenNext 尚未明确支持 Node Runtime `proxy.ts`，因此暂时保留 middleware，等其兼容性明确后再迁移。Worker 的 Node API/type surface 固定在最新 22.x，CI/build 仍使用 Node 24；不要为了消除 `pnpm outdated` 提示升级到 `@types/node` 26。
+**兼容性边界**：Next 16.3 已弃用 `middleware.ts`，但 OpenNext 尚未明确支持 Node Runtime `proxy.ts`，因此暂时保留 middleware，等其兼容性明确后再迁移。Worker 的 Node API/type surface 以 wrangler 生成的 `cloudflare-env.d.ts` 为准；`@types/node` 已在 f6c3431 的全量升级中到 26.x，它只影响构建/脚本侧类型，不要据此推断 Worker 运行时能力（CI/build 仍使用 Node 24）。
 
 ### SEO 重定位与品牌拼写（消解 Material UI 歧义）
 
