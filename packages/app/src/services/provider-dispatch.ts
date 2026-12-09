@@ -53,44 +53,44 @@ export { callOpenCodeGo, generateSessionIdFromTrait, resolveOpenCodeSession } fr
 
 type AnyBody = Record<string, unknown>;
 
-/** OpenAI SDK 调用，优先直连（OPENAI_API_KEY），缺 key 时回退 AI Gateway */
+/** OpenAI SDK 调用：优先走 CF AI Gateway（Stored Keys），无 Gateway token 时回退直连 */
 export async function callOpenAI(env: CloudflareBindings, body: AnyBody): Promise<Response> {
-  if (env.OPENAI_API_KEY) {
+  if (env.CF_AIG_TOKEN) {
     const client = new OpenAI({
-      apiKey: env.OPENAI_API_KEY,
-      baseURL: openAIDirectBaseURL(env),
+      apiKey: env.CF_AIG_TOKEN,
+      baseURL: openAIGatewayBase(env),
     });
     return client.chat.completions.create(body as never).asResponse();
   }
   const client = new OpenAI({
-    apiKey: env.CF_AIG_TOKEN,
-    baseURL: openAIGatewayBase(env),
+    apiKey: env.OPENAI_API_KEY,
+    baseURL: openAIDirectBaseURL(env),
   });
   return client.chat.completions.create(body as never).asResponse();
 }
 
-/** OpenAI 非 Chat 端点原样转发，优先直连，缺 key 回退 Gateway */
+/** OpenAI 非 Chat 端点原样转发：优先 Gateway，无 Gateway token 时回退直连 */
 export async function callOpenAIEndpoint(
   env: CloudflareBindings,
   path: string,
   body: BodyInit,
   headers: Record<string, string> = {},
 ): Promise<Response> {
-  if (env.OPENAI_API_KEY) {
-    return fetch(`${openAIDirectBaseURL(env)}${path}`, {
+  if (env.CF_AIG_TOKEN) {
+    return fetch(`${openAIGatewayBase(env)}${path}`, {
       method: 'POST',
       headers: {
         ...headers,
-        Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+        Authorization: `Bearer ${env.CF_AIG_TOKEN}`,
       },
       body,
     });
   }
-  return fetch(`${openAIGatewayBase(env)}${path}`, {
+  return fetch(`${openAIDirectBaseURL(env)}${path}`, {
     method: 'POST',
     headers: {
       ...headers,
-      Authorization: `Bearer ${env.CF_AIG_TOKEN}`,
+      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
     },
     body,
   });

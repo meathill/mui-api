@@ -161,7 +161,7 @@ D1_ERROR: Network connection lost.
 
 **实现**（2026-08-26 起，c27e2b0）：
 
-- **OpenAI**：优先 `OPENAI_API_KEY` 直连 `https://api.openai.com/v1`，缺 key 回退 CF AI Gateway（Stored Keys）；配合 Worker placement 改 smart 规避直连时的 "Country not supported"。Google AI Studio 仍走 Gateway Stored Keys。
+- **OpenAI**：优先走 CF AI Gateway（Stored Keys，`CF_AIG_TOKEN`）；仅当没有 Gateway token 时才用 `OPENAI_API_KEY` 直连 `https://api.openai.com/v1`（`OPENAI_BASE_URL` 可覆盖）。**2026-12-09 起改为 Gateway 优先**（此前是直连优先）：OpenAI 的 Stored Key 已在 Gateway 配好，统一在 Gateway 观测/计费，`/health` 的 `openai_direct` / `openai_base_url` 反映实际路由。直连时代的 "Country not supported" 靠 smart placement 规避，回退直连路径仍依赖它。Google AI Studio 仍走 Gateway Stored Keys。
 - **Anthropic (Claude)**：全量经 CF AI Gateway（Stored Keys）+ 官方 `@anthropic-ai/sdk`，原生 `/v1/messages` 与 compat `/v1/chat/completions` 统一走 SDK，byok/unified 分流已移除（详见下方「Claude 计费模式演进」）。upstreamModelId 用 Anthropic 规范连字符 ID（如 `claude-haiku-4-5`；`claude-haiku-4.5` dot 写法已做兼容归一）。
   - **入站认证兼容 `x-api-key`**：Anthropic 官方 SDK / Claude Code 默认用 `x-api-key` 头而非 `Authorization: Bearer` 发送凭证，`authMiddleware` 两种头都接受（`middleware/auth.ts`），否则原生 SDK 直连会全部 401。
   - **早期误区订正**：曾以为 Claude 可走 `env.AI.run`（Workers AI binding）「免 Key、按 Workers AI 计费」——这是错的：Workers AI 不托管 Claude，且 Workers AI 模型走 Gateway 也不计入 Unified Billing。
