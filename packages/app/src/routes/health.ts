@@ -1,8 +1,10 @@
 import { Hono } from 'hono';
 import type { CloudflareBindings } from '../types';
 
-const BUILD_VERSION = '2026-08-27T16:30:00Z-openai-direct-smart';
-const BUILD_COMMIT = '63c0ad8+smart';
+// 构建期由 vite define 注入（见 vite.config.ts）：version 是构建时间，commit 是 git 短 SHA。
+// 未经 vite 构建时（单测等）标识符不存在，回退 dev 而不是抛 ReferenceError。
+const BUILD_VERSION = typeof __BUILD_VERSION__ === 'string' ? __BUILD_VERSION__ : 'dev';
+const BUILD_COMMIT = typeof __BUILD_COMMIT__ === 'string' ? __BUILD_COMMIT__ : 'dev';
 
 const health = new Hono<{ Bindings: CloudflareBindings }>();
 
