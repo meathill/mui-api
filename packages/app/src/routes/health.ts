@@ -1,22 +1,21 @@
 import { Hono } from 'hono';
+import { BUILD_COMMIT, BUILD_VERSION } from '../lib/build-info';
+import { openAIDirectBaseURL, openAIGatewayBase } from '../services/provider-base-urls';
 import type { CloudflareBindings } from '../types';
-
-// 构建期由 vite define 注入（见 vite.config.ts）：version 是构建时间，commit 是 git 短 SHA。
-// 未经 vite 构建时（单测等）标识符不存在，回退 dev 而不是抛 ReferenceError。
-const BUILD_VERSION = typeof __BUILD_VERSION__ === 'string' ? __BUILD_VERSION__ : 'dev';
-const BUILD_COMMIT = typeof __BUILD_COMMIT__ === 'string' ? __BUILD_COMMIT__ : 'dev';
 
 const health = new Hono<{ Bindings: CloudflareBindings }>();
 
 health.get('/health', (c) => {
   const cf = (c.req.raw as unknown as { cf?: Record<string, unknown> }).cf;
+  // 与 provider-dispatch 的优先级保持一致：有 Gateway token 就走 Gateway，否则直连。
+  const openAIViaGateway = Boolean(c.env.CF_AIG_TOKEN);
   return c.json({
     status: 'ok',
     version: BUILD_VERSION,
     commit: BUILD_COMMIT,
     placement: 'smart',
-    openai_direct: Boolean(c.env.OPENAI_API_KEY),
-    openai_base_url: c.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1',
+    openai_direct: !openAIViaGateway,
+    openai_base_url: openAIViaGateway ? openAIGatewayBase(c.env) : openAIDirectBaseURL(c.env),
     gateway: `${c.env.CF_ACCOUNT_ID}/${c.env.CF_GATEWAY_ID}`,
     cf: cf
       ? {
@@ -69,6 +68,7 @@ health.get('/debug', async (c) => {
       CF_GATEWAY_ID: c.env.CF_GATEWAY_ID,
       OPENAI_BASE_URL: c.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1',
       has_OPENAI_API_KEY: Boolean(c.env.OPENAI_API_KEY),
+      has_CF_AIG_TOKEN: Boolean(c.env.CF_AIG_TOKEN),
     },
     timestamp: new Date().toISOString(),
   });
