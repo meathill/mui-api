@@ -66,7 +66,7 @@ export function ModelsSection() {
       name: 'Google',
       color:
         'bg-[var(--brand-corgi)]/25 text-[var(--brand-ink)] border border-[var(--brand-yellow-deep)]/40 dark:bg-[var(--brand-yellow-warm)]/15 dark:text-[var(--brand-cream)] dark:border-[var(--brand-yellow-warm)]/30',
-      models: ['Gemini 4 Carbon', 'Gemini 4 Hydrogen', 'Gemini 3.8 Flash', 'Gemini 3.5 Flash-Lite'],
+      models: ['Nano Banana 3', 'Gemini 4 Carbon', 'Gemini 4 Hydrogen', 'Gemini 3.8 Flash'],
       description: t('googleDesc'),
     },
     {

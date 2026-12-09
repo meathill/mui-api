@@ -3,6 +3,19 @@ import { NO_LONG_CONTEXT, geminiCache, round } from './helpers.ts';
 
 export const GOOGLE_MODELS: NewModel[] = [
   // Google AI Studio (Gemini)
+  // Nano Banana 3（Google 最新图像生成与精准编辑模型，支持分层 SVG、原生透明通道与最高 8K 放大）：
+  // 官方定价：input $1.50 / output $30.00（1K 图像约 $0.0336）
+  {
+    id: 'gemini-nano-banana-3',
+    provider: 'google-ai-studio',
+    upstreamModelId: 'gemini-nano-banana-3',
+    inputPrice: 1.5,
+    outputPrice: 30,
+    markupRate: 1,
+    cachedInputPrice: null,
+    cacheWritePrice: null,
+    ...NO_LONG_CONTEXT,
+  },
   // Gemini 4 Carbon（Google 最强深度推理前沿旗舰，专为长程智能体与网络安全攻防设计）：
   // 官方 Standard 限时定价（2026-11-30 前）：input $2.00 / output $10.00，隐式缓存 $0.10（5% input）
   {

@@ -11,7 +11,11 @@
 
 type JsonBody = Record<string, unknown>;
 
-type GeminiPart = { text?: string; thought?: boolean };
+type GeminiPart = {
+  text?: string;
+  thought?: boolean;
+  inlineData?: { data?: string; mimeType?: string };
+};
 type GeminiContent = { role: 'user' | 'model'; parts: { text: string }[] };
 type GeminiCandidate = { content?: { parts?: GeminiPart[] }; finishReason?: string };
 type GeminiResponseLike = {
@@ -154,6 +158,57 @@ function usageMetadataToOpenAI(meta: Record<string, unknown> | undefined): JsonB
 function toStopSequences(stop: unknown): string[] | undefined {
   if (typeof stop === 'string') return [stop];
   if (Array.isArray(stop) && stop.every((item) => typeof item === 'string')) return stop as string[];
+  return undefined;
+}
+
+/** OpenAI images.generations body → Gemini generateContent 生图参数 */
+export function translateImageRequest(body: JsonBody): { contents: GeminiContent[]; config: JsonBody } {
+  const prompt = typeof body.prompt === 'string' ? body.prompt : '';
+  const config: JsonBody = { responseModalities: ['IMAGE'] };
+  const aspectRatio = resolveAspectRatio(body.aspect_ratio, body.size);
+  if (aspectRatio) {
+    config.imageConfig = { aspectRatio };
+  }
+  return {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    config,
+  };
+}
+
+/** Gemini generateContent 生图响应 → OpenAI images.generations 响应 */
+export function toOpenAIImageResponse(
+  resp: GeminiResponseLike,
+  model: string,
+  created = Math.floor(Date.now() / 1000),
+): JsonBody {
+  const parts = resp.candidates?.[0]?.content?.parts ?? [];
+  const data = parts
+    .filter((part) => typeof part.inlineData?.data === 'string' && part.inlineData.data.length > 0)
+    .map((part) => ({ b64_json: part.inlineData!.data! }));
+  const usage = usageMetadataToOpenAI(resp.usageMetadata);
+  return {
+    created,
+    model,
+    data,
+    ...(usage ? { usage } : {}),
+  };
+}
+
+const SIZE_TO_ASPECT_RATIO: Record<string, string> = {
+  '1024x1024': '1:1',
+  '1792x1024': '16:9',
+  '1024x1792': '9:16',
+  '1536x1024': '3:2',
+  '1024x1536': '2:3',
+};
+
+function resolveAspectRatio(aspectRatio: unknown, size: unknown): string | undefined {
+  if (typeof aspectRatio === 'string' && aspectRatio.trim().length > 0) {
+    return aspectRatio.trim();
+  }
+  if (typeof size === 'string') {
+    return SIZE_TO_ASPECT_RATIO[size.trim()];
+  }
   return undefined;
 }
 

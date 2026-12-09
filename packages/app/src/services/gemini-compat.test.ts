@@ -3,7 +3,9 @@ import {
   findUnsupportedChatFeature,
   toOpenAIChatChunks,
   toOpenAIChatCompletion,
+  toOpenAIImageResponse,
   translateChatRequest,
+  translateImageRequest,
 } from './gemini-compat';
 
 const META = { id: 'chatcmpl-test', created: 1700000000, model: 'gemini-2.5-flash' };
@@ -162,5 +164,56 @@ describe('toOpenAIChatChunks', () => {
   it('无文本且非首个 chunk 时不发空 delta', () => {
     const chunks = toOpenAIChatChunks({ candidates: [{ content: { parts: [] } }] }, META, false);
     expect(chunks).toHaveLength(0);
+  });
+});
+
+describe('translateImageRequest', () => {
+  it('转换 prompt 与 responseModalities 为 IMAGE', () => {
+    expect(translateImageRequest({ prompt: 'a yellow banana' })).toEqual({
+      contents: [{ role: 'user', parts: [{ text: 'a yellow banana' }] }],
+      config: { responseModalities: ['IMAGE'] },
+    });
+  });
+
+  it('支持 aspect_ratio 与 OpenAI size 映射', () => {
+    expect(translateImageRequest({ prompt: 'p', aspect_ratio: '16:9' }).config).toEqual({
+      responseModalities: ['IMAGE'],
+      imageConfig: { aspectRatio: '16:9' },
+    });
+    expect(translateImageRequest({ prompt: 'p', size: '1024x1792' }).config).toEqual({
+      responseModalities: ['IMAGE'],
+      imageConfig: { aspectRatio: '9:16' },
+    });
+  });
+});
+
+describe('toOpenAIImageResponse', () => {
+  it('提取 inlineData base64 并映射 usageMetadata', () => {
+    const result = toOpenAIImageResponse(
+      {
+        candidates: [
+          {
+            content: {
+              parts: [{ text: 'ignored' }, { inlineData: { data: 'base64img', mimeType: 'image/png' } }],
+            },
+          },
+        ],
+        usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 1120, totalTokenCount: 1132 },
+      },
+      'gemini-nano-banana-3',
+      1700000000,
+    );
+    expect(result).toEqual({
+      created: 1700000000,
+      model: 'gemini-nano-banana-3',
+      data: [{ b64_json: 'base64img' }],
+      usage: {
+        prompt_tokens: 12,
+        completion_tokens: 1120,
+        total_tokens: 1132,
+        prompt_tokens_details: { cached_tokens: 0 },
+        completion_tokens_details: { reasoning_tokens: 0 },
+      },
+    });
   });
 });
