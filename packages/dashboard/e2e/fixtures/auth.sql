@@ -16,6 +16,6 @@ INSERT OR IGNORE INTO user (
   unixepoch(),
   unixepoch(),
   unixepoch() * 1000,
-  '2026-11-25',
-  '2026-11-25'
+  '2026-12-11',
+  '2026-12-11'
 );

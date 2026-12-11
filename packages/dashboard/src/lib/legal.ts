@@ -1,5 +1,5 @@
-export const CURRENT_TERMS_VERSION = '2026-11-25';
-export const CURRENT_PRIVACY_VERSION = '2026-11-25';
+export const CURRENT_TERMS_VERSION = '2026-12-11';
+export const CURRENT_PRIVACY_VERSION = '2026-12-11';
 
 export function needsReconsent(user: {
   acceptedTermsVersion?: string | null;
