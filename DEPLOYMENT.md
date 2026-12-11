@@ -95,13 +95,11 @@ pnpm --dir packages/app run deploy
 - `BETTER_AUTH_SECRET`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
-- `WAFFO_MERCHANT_ID` — Waffo Pancake 商户 ID（`MER_...`，**不是** Store ID），Dashboard → API 与开发 → 「Create an API Key」区块
 - `WAFFO_PRIVATE_KEY` — 同一区块创建 API Key 时下载的 RSA 私钥（PEM）。支持真实换行、字面量 `\n`、或整段 PEM 的 base64；API Key 决定环境，test key 只能访问 test 数据
 
-`WAFFO_MERCHANT_ID` / `WAFFO_PRIVATE_KEY` 已写入 `wrangler.jsonc` 的 `secrets.required`，**未配置时 `wrangler deploy` 会失败**，部署前必须先设置：
+`WAFFO_PRIVATE_KEY` 已写入 `wrangler.jsonc` 的 `secrets.required`，**未配置时 `wrangler deploy` 会失败**，部署前必须先设置：
 
 ```bash
-pnpm --dir packages/dashboard exec wrangler secret put WAFFO_MERCHANT_ID
 pnpm --dir packages/dashboard exec wrangler secret put WAFFO_PRIVATE_KEY
 ```
 
@@ -109,17 +107,18 @@ pnpm --dir packages/dashboard exec wrangler secret put WAFFO_PRIVATE_KEY
 
 非密钥配置在 `packages/dashboard/wrangler.jsonc` 的 `vars`：
 
-| 变量                | 说明                                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------------------- |
-| `WAFFO_STORE_ID`    | 店铺 ID（`STO_...`）。webhook 会校验事件的 `storeId`，防止其它店铺的合法签名事件冒充                    |
-| `WAFFO_ENV`         | `test` 或 `prod`，必须与 API Key 的环境一致；仓库默认 `test`                                            |
-| `WAFFO_PRODUCT_IDS` | JSON，`{"10":"PROD_..","20":"PROD_..","50":"PROD_.."}`。任一档缺失则前端不展示 Waffo 选项（可用于灰度） |
+| 变量                | 说明                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `WAFFO_STORE_ID`    | 店铺 ID（`STO_...`）。webhook 会校验事件的 `storeId`，防止其它店铺的合法签名事件冒充                            |
+| `WAFFO_ENV`         | `test` 或 `prod`，必须与 `WAFFO_PRIVATE_KEY` 对应 API Key 的环境一致；当前为 `prod`                             |
+| `WAFFO_MERCHANT_ID` | 商户 ID（`MER_...`，**不是** Store ID，是账号标识不是密钥），Dashboard → API 与开发 → 「Create an API Key」区块 |
+| `WAFFO_PRODUCT_IDS` | JSON，`{"10":"PROD_..","20":"PROD_..","50":"PROD_.."}`。任一档缺失则前端不展示 Waffo 选项（可用于灰度）         |
 
-从 test 切到生产：
+上线 / 环境切换检查：
 
 1. Waffo Dashboard 把三个充值商品 **publish** 到生产（未发布时生产结账会失败）。
-2. 创建生产环境 API Key，用 `wrangler secret put` 替换 `WAFFO_MERCHANT_ID` / `WAFFO_PRIVATE_KEY`。
-3. `wrangler.jsonc` 把 `WAFFO_ENV` 改为 `"prod"`；如果生产商品 ID 与 test 不同，同步更新 `WAFFO_PRODUCT_IDS`。
+2. 创建生产环境 API Key，用 `wrangler secret put WAFFO_PRIVATE_KEY` 写入；确认 `wrangler.jsonc` 的 `WAFFO_ENV` 为 `"prod"`，且 `WAFFO_PRODUCT_IDS` 是生产商品 ID（与 test 相同则无需改）。
+3. 本地用 test key 联调时，在 `.env` 里覆盖 `WAFFO_ENV=test` 和对应的 `WAFFO_MERCHANT_ID`，不要改 `wrangler.jsonc`。
 4. Dashboard → Settings → Webhooks 注册 `https://muirouter.com/api/waffo/webhook`，只订阅 `order.completed`；test 与 prod 各注册一条（`testMode` 不同）。
 5. 先在 test 环境用测试卡 `4576 7500 0000 0110`（成功）/ `4576 7500 0000 0220`（拒绝）走完整流程，再做一笔生产小额验证，确认余额到账、`recharge_logs` 出现 `source='waffo_pancake'` 的记录。
 6. 生产迁移（含 `0033_add_waffo_topups.sql`）先于部署执行：`pnpm --dir packages/shared-db run db:migrate:prod`。

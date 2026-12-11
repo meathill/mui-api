@@ -42,7 +42,6 @@ pnpm run deploy            # 构建 + 部署到 Cloudflare
 - `BETTER_AUTH_SECRET`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
-- `WAFFO_MERCHANT_ID`
 - `WAFFO_PRIVATE_KEY`
 
 ## Stripe 充值配置
@@ -60,5 +59,5 @@ pnpm run deploy            # 构建 + 部署到 Cloudflare
 - 同样固定 `$10 / $20 / $50` 三档，对应 Waffo 店铺里事先建好的一次性商品，ID 配在 `wrangler.jsonc` 的 `WAFFO_PRODUCT_IDS`
 - 支付成功后通过 `POST /api/waffo/webhook` 入账（只处理 `order.completed`），入账金额取自本地 `waffo_topup_sessions` 行，不取 webhook 里的金额
 - 本地检查店铺商品与结账参数：`node --env-file=.env scripts/check-waffo.ts`（可加 `--checkout PROD_xxx`），脚本不会打印密钥
-- 本地 `.env` 需要 `WAFFO_MERCHANT_ID` / `WAFFO_PRIVATE_KEY`（test key）；`.env` 已被 git 忽略
+- 本地 `.env` 用 test key 联调：`WAFFO_PRIVATE_KEY`，并覆盖 `WAFFO_MERCHANT_ID` / `WAFFO_ENV=test`（`wrangler.jsonc` 里是生产值）；`.env` 已被 git 忽略
 - 上线清单、test → prod 切换步骤见仓库根目录 [DEPLOYMENT.md](../../DEPLOYMENT.md)「Waffo Pancake 充值上线清单」
