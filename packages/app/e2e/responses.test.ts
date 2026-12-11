@@ -119,11 +119,11 @@ describe('POST /v1/responses（OpenAI 原生 Responses API）', () => {
     const body = await res.json<{ id: string }>();
     expect(body.id).toBe('resp_test');
 
-    // OpenAI 现已直连（跳过 Gateway），打到 api.openai.com/v1/responses，并改写了 model
+    // e2e 环境配置了 CF_AIG_TOKEN，OpenAI 统一走 CF AI Gateway（不再直连 api.openai.com），并改写了 model
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe('https://api.openai.com/v1/responses');
+    expect(String(url)).toBe('https://gateway.ai.cloudflare.com/v1/test-account/test-gateway/openai/responses');
     const h = new Headers(init?.headers);
-    expect(h.get('authorization')).toBe('Bearer test-openai-key');
+    expect(h.get('authorization')).toBe('Bearer test-token');
     const sentBody = JSON.parse(String(init?.body)) as { model: string; input: string };
     expect(sentBody.model).toBe('gpt-4o-cached-test');
     expect(sentBody.input).toBe('ping');
