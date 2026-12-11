@@ -31,15 +31,15 @@ export const WAFFO_SESSION_FORBIDDEN_MESSAGE = '无权查看该充值会话';
 const WAFFO_CHECKOUT_EXPIRES_IN_SECONDS = 3600;
 
 export type WaffoFulfillOutcome =
-  /** 本次调用完成入账 */
+  // 本次调用完成入账
   | { outcome: 'credited'; balanceAfter: number }
-  /** 此前已入账，重复投递，不再处理 */
+  // 此前已入账，重复投递，不再处理
   | { outcome: 'duplicate' }
-  /** 有其它调用正在处理同一会话，调用方应让 Waffo 稍后重试 */
+  // 有其它调用正在处理同一会话，调用方应让 Waffo 稍后重试
   | { outcome: 'in_progress' }
-  /** 与本系统无关的订单（找不到对应充值会话） */
+  // 与本系统无关的订单（找不到对应充值会话）
   | { outcome: 'ignored'; reason: string }
-  /** 已付款但校验不通过，重试也不会好转；需要人工核对 */
+  // 已付款但校验不通过，重试也不会好转；需要人工核对
   | { outcome: 'rejected'; reason: string };
 
 export async function createWaffoTopUpCheckout(params: {
@@ -149,21 +149,20 @@ function toCents(value: string | undefined): number | null {
   return Number.isFinite(parsed) ? Math.round(parsed * 100) : null;
 }
 
-/**
- * 校验订单金额与档位一致。Waffo 是 MoR，可能在商品价格之外加收税费，
- * 所以只要「税前小计」或「含税总额」之一等于档位金额即可。入账金额始终取自本地会话行。
- */
+// 校验订单金额与档位一致。Waffo 是 MoR，可能在商品价格之外加收税费，
+
+// 所以只要「税前小计」或「含税总额」之一等于档位金额即可。入账金额始终取自本地会话行。
 function matchesTierAmount(data: WebhookEvent['data'], amount: number): boolean {
   const expected = Math.round(amount * 100);
   const candidates = [data.listPrice?.subtotal, data.listPrice?.total, data.subtotal, data.total];
   return candidates.some((candidate) => toCents(candidate) === expected);
 }
 
-/**
- * 处理 `order.completed`：校验 → 原子 claim → 加余额 → 记流水 → 标记 credited → 发邮件。
- * 调用方需先完成验签，并确认 mode / storeId 与本环境一致。
- * 抛出的错误视为可重试（路由应返回 5xx 让 Waffo 重投）。
- */
+// 处理 `order.completed`：校验 → 原子 claim → 加余额 → 记流水 → 标记 credited → 发邮件。
+
+// 调用方需先完成验签，并确认 mode / storeId 与本环境一致。
+
+// 抛出的错误视为可重试（路由应返回 5xx 让 Waffo 重投）。
 export async function fulfillWaffoOrderCompleted(event: WebhookEvent): Promise<WaffoFulfillOutcome> {
   const data = event.data;
   const sessionId = data.orderMerchantExternalId;
@@ -181,11 +180,13 @@ export async function fulfillWaffoOrderCompleted(event: WebhookEvent): Promise<W
   }
 
   const paymentId = data.paymentId;
-  const reject = async (reason: string): Promise<WaffoFulfillOutcome> => {
-    console.error(`Waffo 充值校验失败（会话 ${row.id}，订单 ${data.orderId}）：${reason}`);
-    await updateWaffoTopUpSession(row.id, { lastError: reason, status: 'failed' });
+  // 函数声明不继承 row 的非空收窄，先取出要用的值
+  const { id: rowId } = row;
+  async function reject(reason: string): Promise<WaffoFulfillOutcome> {
+    console.error(`Waffo 充值校验失败（会话 ${rowId}，订单 ${data.orderId}）：${reason}`);
+    await updateWaffoTopUpSession(rowId, { lastError: reason, status: 'failed' });
     return { outcome: 'rejected', reason };
-  };
+  }
 
   if (data.merchantProvidedBuyerIdentity !== row.userId) {
     return reject('买家身份与充值会话用户不一致');

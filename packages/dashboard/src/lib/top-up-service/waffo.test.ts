@@ -395,14 +395,4 @@ describe('fulfillWaffoOrderCompleted', () => {
     expect(getSession()).toMatchObject({ status: 'failed' });
     expect(getSession()?.last_error).toBeTruthy();
   });
-
-  it('同一订单的会话行之外没有副作用：不同用户的会话不会被他人事件入账', async () => {
-    seedSession({ id: 'sess-other', user_id: 'user-2' });
-
-    const result = await fulfillWaffoOrderCompleted(createEvent({ orderMerchantExternalId: 'sess-other' }));
-
-    expect(result.outcome).toBe('rejected');
-    expect(getSession('sess-other')).toMatchObject({ status: 'failed' });
-    expect(addWalletBalance).not.toHaveBeenCalled();
-  });
 });

@@ -109,10 +109,10 @@ pnpm --dir packages/dashboard exec wrangler secret put WAFFO_PRIVATE_KEY
 
 非密钥配置在 `packages/dashboard/wrangler.jsonc` 的 `vars`：
 
-| 变量 | 说明 |
-| --- | --- |
-| `WAFFO_STORE_ID` | 店铺 ID（`STO_...`）。webhook 会校验事件的 `storeId`，防止其它店铺的合法签名事件冒充 |
-| `WAFFO_ENV` | `test` 或 `prod`，必须与 API Key 的环境一致；仓库默认 `test` |
+| 变量                | 说明                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `WAFFO_STORE_ID`    | 店铺 ID（`STO_...`）。webhook 会校验事件的 `storeId`，防止其它店铺的合法签名事件冒充                    |
+| `WAFFO_ENV`         | `test` 或 `prod`，必须与 API Key 的环境一致；仓库默认 `test`                                            |
 | `WAFFO_PRODUCT_IDS` | JSON，`{"10":"PROD_..","20":"PROD_..","50":"PROD_.."}`。任一档缺失则前端不展示 Waffo 选项（可用于灰度） |
 
 从 test 切到生产：

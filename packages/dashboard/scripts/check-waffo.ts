@@ -1,14 +1,12 @@
-/**
- * 检查 Waffo Pancake 接入：列出店铺下的一次性商品，帮助确认 $10 / $20 / $50 三档的商品 ID，
- * 并可选地创建一个 test 模式结账链接。
- *
- * 用法（packages/dashboard 目录下）：
- *   node --env-file=.env scripts/check-waffo.ts
- *   node --env-file=.env scripts/check-waffo.ts --checkout PROD_xxx
- *
- * 密钥只从环境变量 WAFFO_MERCHANT_ID / WAFFO_PRIVATE_KEY 读取，脚本不接触 .env 文件本身，
- * 也不会打印任何密钥内容。
- */
+// 检查 Waffo Pancake 接入：列出店铺下的一次性商品，帮助确认 $10 / $20 / $50 三档的商品 ID，
+// 并可选地创建一个 test 模式结账链接。
+//
+// 用法（packages/dashboard 目录下）：
+//   node --env-file=.env scripts/check-waffo.ts
+//   node --env-file=.env scripts/check-waffo.ts --checkout PROD_xxx
+//
+// 密钥只从环境变量 WAFFO_MERCHANT_ID / WAFFO_PRIVATE_KEY 读取，脚本不接触 .env 文件本身，
+// 也不会打印任何密钥内容。
 
 import { WaffoPancake } from '@waffo/pancake-ts';
 

@@ -12,23 +12,22 @@ export interface PendingTopUp {
 
 interface TopUpDialogProps {
   open: boolean;
-  /** 已选金额；null 表示还在第一步选金额 */
+  // 已选金额；null 表示还在第一步选金额
   amount: number | null;
-  /** 当前可用的支付方式；只有一个时选完金额直接跳转，不展示第二步 */
+  // 当前可用的支付方式；只有一个时选完金额直接跳转，不展示第二步
   providers: TopUpProvider[];
-  /** 正在跳转的充值请求，null 表示空闲；用于展示跳转中状态并禁用按钮 */
+  // 正在跳转的充值请求，null 表示空闲；用于展示跳转中状态并禁用按钮
   pending: PendingTopUp | null;
-  /** 创建支付失败的提示；展示在第二步，用户可直接换另一种支付方式重试 */
+  // 创建支付失败的提示；展示在第二步，用户可直接换另一种支付方式重试
   errorMessage: string | null;
   onAmountChange(amount: number | null): void;
   onOpenChange(open: boolean): void;
   onTopUp(amount: TopUpAmount, provider: TopUpProvider): void;
 }
 
-/**
- * 余额卡「充值」按钮弹出的充值框（issue #23）：先选金额，再选支付方式。
- * 支付方式失败时留在第二步显示错误，用户不必重新选金额就能换另一种方式。
- */
+// 余额卡「充值」按钮弹出的充值框（issue #23）：先选金额，再选支付方式。
+
+// 支付方式失败时留在第二步显示错误，用户不必重新选金额就能换另一种方式。
 export function TopUpDialog({
   open,
   amount,

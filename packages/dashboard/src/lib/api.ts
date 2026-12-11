@@ -197,7 +197,7 @@ export interface UserInfo {
   maxConcurrency: number;
   rateMultiplier: number;
   createdAt: string | null;
-  /** 当前可用的充值渠道；旧版本接口没有该字段，按只有 Stripe 处理 */
+  // 当前可用的充值渠道；旧版本接口没有该字段，按只有 Stripe 处理
   topUpProviders?: TopUpProvider[];
 }
 

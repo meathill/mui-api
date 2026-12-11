@@ -8,13 +8,13 @@ export const STRIPE_CHECKOUT_SESSION_ID_PLACEHOLDER = '{CHECKOUT_SESSION_ID}';
 export const TOP_UP_PROVIDERS = ['stripe', 'waffo'] as const;
 export type TopUpProvider = (typeof TOP_UP_PROVIDERS)[number];
 export const DEFAULT_TOP_UP_PROVIDER: TopUpProvider = 'stripe';
-/** 品牌名，各语言一致，不走 i18n */
+// 品牌名，各语言一致，不走 i18n
 export const TOP_UP_PROVIDER_LABELS: Record<TopUpProvider, string> = {
   stripe: 'Stripe',
   waffo: 'Waffo Pancake',
 };
 
-/** 解析充值渠道：缺省视为 stripe（兼容旧调用方），未知值返回 null */
+// 解析充值渠道：缺省视为 stripe（兼容旧调用方），未知值返回 null
 export function parseTopUpProvider(value: unknown): TopUpProvider | null {
   if (value === undefined || value === null || value === '') {
     return DEFAULT_TOP_UP_PROVIDER;

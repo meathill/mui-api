@@ -4,11 +4,11 @@ import { NextResponse } from 'next/server';
 import { fulfillWaffoOrderCompleted } from '@/lib/top-up-service/waffo';
 import { getWaffoEnvironment, verifyWaffoWebhook } from '@/lib/waffo';
 
-/**
- * POST /api/waffo/webhook — Waffo Pancake 事件入口。
- * 状态码约定：签名/店铺/环境不符 → 400；入账出错或会话正在被处理 → 5xx（让 Waffo 重投）；
- * 其余（含与充值无关的事件、已付款但校验不通过的订单）→ 200，避免无意义的重试。
- */
+// POST /api/waffo/webhook — Waffo Pancake 事件入口。
+
+// 状态码约定：签名/店铺/环境不符 → 400；入账出错或会话正在被处理 → 5xx（让 Waffo 重投）；
+
+// 其余（含与充值无关的事件、已付款但校验不通过的订单）→ 200，避免无意义的重试。
 export async function POST(request: Request) {
   try {
     const { env } = await getCloudflareContext({ async: true });

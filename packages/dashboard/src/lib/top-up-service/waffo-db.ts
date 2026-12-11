@@ -56,10 +56,9 @@ export async function updateWaffoTopUpSession(
     .where(eq(waffoTopupSessions.id, id));
 }
 
-/**
- * 原子地把会话从 created / failed（或超时残留的 processing）抢占为 processing，
- * 同时记录 Waffo 订单与支付 ID。返回 false 表示已被他人入账或正在处理。
- */
+// 原子地把会话从 created / failed（或超时残留的 processing）抢占为 processing，
+
+// 同时记录 Waffo 订单与支付 ID。返回 false 表示已被他人入账或正在处理。
 export async function claimWaffoTopUpProcessing(params: {
   id: string;
   paymentId: string;

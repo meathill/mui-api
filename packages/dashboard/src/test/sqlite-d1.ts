@@ -1,8 +1,6 @@
-/**
- * 测试用的 D1 替身：用 node:sqlite（真实 SQLite）实现 drizzle-orm/d1 和手写 SQL 用到的那部分
- * D1Database 接口，并可直接执行仓库里的真实 migration。
- * 这样原子 claim、唯一索引、重复投递这类依赖真实 SQL 语义的逻辑能被如实验证，而不是只断言 mock 调用。
- */
+// 测试用的 D1 替身：用 node:sqlite（真实 SQLite）实现 drizzle-orm/d1 和手写 SQL 用到的那部分
+// D1Database 接口，并可直接执行仓库里的真实 migration。
+// 这样原子 claim、唯一索引、重复投递这类依赖真实 SQL 语义的逻辑能被如实验证，而不是只断言 mock 调用。
 import { readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
@@ -65,13 +63,13 @@ class SqliteD1Statement {
 }
 
 export interface SqliteD1 {
-  /** 供 vi.mock 的 getCloudflareContext 返回的 env.DB，以及 drizzle(d1) 使用 */
+  // 供 vi.mock 的 getCloudflareContext 返回的 env.DB，以及 drizzle(d1) 使用
   d1: D1Database;
-  /** 直接访问底层 SQLite，便于测试里造数据 / 断言 */
+  // 直接访问底层 SQLite，便于测试里造数据 / 断言
   raw: DatabaseSync;
 }
 
-/** 创建内存数据库并依次执行给定的 migration 文件（绝对路径）。 */
+// 创建内存数据库并依次执行给定的 migration 文件（绝对路径）。
 export function createSqliteD1(migrationFiles: string[]): SqliteD1 {
   const raw = new DatabaseSync(':memory:');
   for (const file of migrationFiles) {
