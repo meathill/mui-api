@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import zhMessages from '../../../../../messages/zh.json';
@@ -208,5 +208,157 @@ describe('DashboardHome 充值回跳确认流程（issue #26）', () => {
 
     expect(getTopUpSessionMock).toHaveBeenCalledTimes(1);
     expect(replaceMock).not.toHaveBeenCalled();
+  });
+});
+
+function makeProfileWithProviders(balance: number, topUpProviders: string[]) {
+  const response = makeProfileResponse(balance);
+  return { user: { ...response.user, topUpProviders } };
+}
+
+async function click(element: HTMLElement) {
+  await act(async () => {
+    fireEvent.click(element);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
+describe('DashboardHome 先选金额再选支付方式', () => {
+  let locationHref = '';
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    replaceMock.mockReset();
+    trackEventMock.mockReset();
+    setCustomTagMock.mockReset();
+    getProfileMock.mockReset();
+    getKeysMock.mockReset();
+    getTopUpSessionMock.mockReset();
+    createTopUpCheckoutMock.mockReset();
+    getKeysMock.mockResolvedValue({ keys: [] });
+    locationHref = '';
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        get href() {
+          return locationHref;
+        },
+        set href(value: string) {
+          locationHref = value;
+        },
+      },
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('只有 Stripe（旧接口无 topUpProviders）：点档位直接创建 Stripe 结账并跳转，不出现选择支付方式', async () => {
+    getProfileMock.mockResolvedValue(makeProfileResponse(5));
+    createTopUpCheckoutMock.mockResolvedValue({ sessionId: 'cs_1', url: 'https://checkout.stripe.com/x' });
+
+    renderDashboardHome();
+    await flushMicrotasks();
+    await click(screen.getByRole('button', { name: '充值 $20' }));
+
+    expect(createTopUpCheckoutMock).toHaveBeenCalledExactlyOnceWith(20, 'zh', 'stripe');
+    expect(locationHref).toBe('https://checkout.stripe.com/x');
+    expect(screen.queryByText('选择支付方式')).not.toBeInTheDocument();
+  });
+
+  it('两种支付方式：点档位后先选支付方式，选 Waffo 才创建结账并跳转', async () => {
+    getProfileMock.mockResolvedValue(makeProfileWithProviders(5, ['stripe', 'waffo']));
+    createTopUpCheckoutMock.mockResolvedValue({ sessionId: 'uuid-1', url: 'https://pancake.waffo.ai/x' });
+
+    renderDashboardHome();
+    await flushMicrotasks();
+    await click(screen.getByRole('button', { name: '充值 $20' }));
+
+    expect(createTopUpCheckoutMock).not.toHaveBeenCalled();
+    expect(screen.getByText('选择支付方式')).toBeInTheDocument();
+    expect(screen.getByText('本次充值 $20，请选择支付方式。')).toBeInTheDocument();
+
+    await click(screen.getByRole('button', { name: '使用 Waffo Pancake 支付' }));
+
+    expect(createTopUpCheckoutMock).toHaveBeenCalledExactlyOnceWith(20, 'zh', 'waffo');
+    expect(locationHref).toBe('https://pancake.waffo.ai/x');
+    expect(trackEventMock).toHaveBeenCalledWith('topup_checkout_started', { amount: 20, provider: 'waffo' });
+  });
+
+  it('Waffo 创建失败：弹窗内提示错误且不必重选金额，直接换 Stripe 重试成功', async () => {
+    getProfileMock.mockResolvedValue(makeProfileWithProviders(5, ['stripe', 'waffo']));
+    createTopUpCheckoutMock
+      .mockRejectedValueOnce(new Error('创建 Waffo 支付失败，请稍后重试或选择其他支付方式'))
+      .mockResolvedValueOnce({ sessionId: 'cs_1', url: 'https://checkout.stripe.com/x' });
+
+    renderDashboardHome();
+    await flushMicrotasks();
+    await click(screen.getByRole('button', { name: '充值 $50' }));
+    await click(screen.getByRole('button', { name: '使用 Waffo Pancake 支付' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('创建 Waffo 支付失败，请稍后重试或选择其他支付方式');
+    expect(screen.getByText('本次充值 $50，请选择支付方式。')).toBeInTheDocument();
+    expect(trackEventMock).toHaveBeenCalledWith('topup_checkout_failed', { amount: 50, provider: 'waffo' });
+    expect(screen.getByRole('button', { name: '使用 Stripe 支付' })).toBeEnabled();
+
+    await click(screen.getByRole('button', { name: '使用 Stripe 支付' }));
+
+    expect(createTopUpCheckoutMock).toHaveBeenLastCalledWith(50, 'zh', 'stripe');
+    expect(locationHref).toBe('https://checkout.stripe.com/x');
+  });
+
+  it('余额卡「充值」按钮：第一步选金额，再进入第二步选支付方式', async () => {
+    getProfileMock.mockResolvedValue(makeProfileWithProviders(5, ['stripe', 'waffo']));
+
+    renderDashboardHome();
+    await flushMicrotasks();
+    await click(screen.getByRole('button', { name: '充值' }));
+
+    expect(screen.getByText('选择充值金额')).toBeInTheDocument();
+
+    await click(screen.getAllByRole('button', { name: '充值 $10' }).at(-1) as HTMLElement);
+
+    expect(screen.getByText('本次充值 $10，请选择支付方式。')).toBeInTheDocument();
+    expect(createTopUpCheckoutMock).not.toHaveBeenCalled();
+
+    await click(screen.getByRole('button', { name: '重新选择金额' }));
+
+    expect(screen.getByText('选择充值金额')).toBeInTheDocument();
+  });
+
+  it('Waffo 回跳（provider=waffo）：按 Waffo 查询会话，到账后提示成功', async () => {
+    getProfileMock.mockResolvedValue(makeProfileResponse(5));
+    getTopUpSessionMock.mockResolvedValueOnce({
+      amount: 20,
+      balanceAfter: 25,
+      paymentStatus: 'paid',
+      sessionId: '3f2b9c1e-7a4d-4e8b-9c21-5d6f0a1b2c3d',
+      status: 'credited',
+    });
+
+    renderDashboardHome('session_id=3f2b9c1e-7a4d-4e8b-9c21-5d6f0a1b2c3d&topUp=success&provider=waffo');
+    await flushMicrotasks();
+
+    expect(getTopUpSessionMock).toHaveBeenCalledExactlyOnceWith('3f2b9c1e-7a4d-4e8b-9c21-5d6f0a1b2c3d', 'waffo');
+    expect(screen.getByText('充值成功')).toBeInTheDocument();
+    expect(screen.getByText('已到账 $20.00，当前余额 $25.00。')).toBeInTheDocument();
+    expect(replaceMock).toHaveBeenCalledExactlyOnceWith('/zh/app', { scroll: false });
+  });
+
+  it('旧回跳链接没有 provider：仍按 Stripe 查询', async () => {
+    getProfileMock.mockResolvedValue(makeProfileResponse(5));
+    getTopUpSessionMock.mockResolvedValue({
+      amount: 20,
+      balanceAfter: 25,
+      paymentStatus: 'paid',
+      sessionId: 'cs_live_123',
+      status: 'credited',
+    });
+
+    renderDashboardHome('session_id=cs_live_123&topUp=success');
+    await flushMicrotasks();
+
+    expect(getTopUpSessionMock).toHaveBeenCalledExactlyOnceWith('cs_live_123', 'stripe');
   });
 });

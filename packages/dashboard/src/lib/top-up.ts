@@ -3,7 +3,25 @@ export const TOP_UP_AMOUNTS = [TOP_UP_MINIMUM_AMOUNT, 20, 50] as const;
 export const TOP_UP_AMOUNT_ERROR_MESSAGE = '最低充值 $10，仅支持充值 $10、$20、$50';
 export const TOP_UP_CURRENCY = 'USD';
 export const STRIPE_TOP_UP_SOURCE = 'stripe_checkout';
+export const WAFFO_TOP_UP_SOURCE = 'waffo_pancake';
 export const STRIPE_CHECKOUT_SESSION_ID_PLACEHOLDER = '{CHECKOUT_SESSION_ID}';
+export const TOP_UP_PROVIDERS = ['stripe', 'waffo'] as const;
+export type TopUpProvider = (typeof TOP_UP_PROVIDERS)[number];
+export const DEFAULT_TOP_UP_PROVIDER: TopUpProvider = 'stripe';
+/** 品牌名，各语言一致，不走 i18n */
+export const TOP_UP_PROVIDER_LABELS: Record<TopUpProvider, string> = {
+  stripe: 'Stripe',
+  waffo: 'Waffo Pancake',
+};
+
+/** 解析充值渠道：缺省视为 stripe（兼容旧调用方），未知值返回 null */
+export function parseTopUpProvider(value: unknown): TopUpProvider | null {
+  if (value === undefined || value === null || value === '') {
+    return DEFAULT_TOP_UP_PROVIDER;
+  }
+
+  return TOP_UP_PROVIDERS.includes(value as TopUpProvider) ? (value as TopUpProvider) : null;
+}
 // processing 超过该秒数视为 worker 硬终止残留（Workers 单请求生命周期远短于此），
 // 允许被重新 claim 入账；双重入账仍由原子 claim + 流水复查 + UNIQUE(source, source_id) 兜底
 export const TOP_UP_PROCESSING_STALE_SECONDS = 600;

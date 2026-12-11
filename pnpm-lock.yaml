@@ -105,6 +105,9 @@ importers:
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@waffo/pancake-ts':
+        specifier: ^0.30.0
+        version: 0.30.0
       better-auth:
         specifier: ^1.7.30
         version: 1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261207.1)(@opentelemetry/api@1.10.0)(kysely@0.29.9))(mongodb@7.1.0)(next@16.5.1(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
@@ -2960,6 +2963,10 @@ packages:
 
   '@vitest/utils@5.1.2':
     resolution: {integrity: sha512-SledZ6XVTrtJlEs3ecDbuFWddjmc4QFCs1biOOaLjZGn6EHRwZuTJxgRN8KjHEb6a79XRIEdH9BtbFFXVelQKQ==}
+
+  '@waffo/pancake-ts@0.30.0':
+    resolution: {integrity: sha512-pIGAHMIke3GEKdzSObhOHP/l1ukN0c0OjdUdJAfxU6XTHwW0xpK6EhgAz4K7k/hs+yYV2HYOfd8Bgwmr8ASV6Q==}
+    engines: {node: '>=20.0.0'}
 
   abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
@@ -8006,6 +8013,8 @@ snapshots:
       '@vitest/pretty-format': 5.1.2
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.1
+
+  '@waffo/pancake-ts@0.30.0': {}
 
   abort-controller@3.0.0:
     dependencies:

@@ -5,7 +5,7 @@ import { ChartBar, CreditCard, Gift, Key, Plus, Wallet } from '@phosphor-icons/r
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
-import { TopUpDialog } from '@/components/top-up-dialog';
+import { type PendingTopUp, TopUpDialog } from '@/components/top-up-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAsyncResource } from '@/hooks/use-async-resource';
 import { setCustomTag, trackEvent } from '@/lib/analytics';
 import { type FreeQuotaStatus, userApi } from '@/lib/api';
-import { TOP_UP_AMOUNTS } from '@/lib/top-up';
+import { TOP_UP_AMOUNTS, TOP_UP_PROVIDER_LABELS, type TopUpProvider } from '@/lib/top-up';
 import { cn } from '@/lib/utils';
 import { useTopUpReturn } from './use-top-up-return';
 
@@ -21,9 +21,17 @@ interface HomeData {
   balance: number;
   keyCount: number;
   freeQuota: FreeQuotaStatus | null;
+  topUpProviders: TopUpProvider[];
 }
 
-const EMPTY_HOME_DATA: HomeData = { balance: 0, keyCount: 0, freeQuota: null };
+// 旧版接口不返回 topUpProviders，且首屏加载前也没有数据：保守地只提供 Stripe，与 Waffo 上线前行为一致
+const DEFAULT_TOP_UP_PROVIDERS: TopUpProvider[] = ['stripe'];
+const EMPTY_HOME_DATA: HomeData = {
+  balance: 0,
+  keyCount: 0,
+  freeQuota: null,
+  topUpProviders: DEFAULT_TOP_UP_PROVIDERS,
+};
 
 // 与真实概览卡同构的骨架占位：加载期间替代原先一行「加载中...」文本（issue #22）
 function DashboardCardSkeleton() {
@@ -42,8 +50,12 @@ export default function DashboardHome() {
   const t = useTranslations('dashboard');
   const te = useTranslations('errors');
   const locale = useLocale();
-  const [topUpAmountLoading, setTopUpAmountLoading] = useState<number | null>(null);
+  const [pendingTopUp, setPendingTopUp] = useState<PendingTopUp | null>(null);
   const [isTopUpDialogOpen, setTopUpDialogOpen] = useState(false);
+  const [topUpDialogAmount, setTopUpDialogAmount] = useState<number | null>(null);
+  const [topUpDialogError, setTopUpDialogError] = useState<string | null>(null);
+  // handleTopUp 的 catch 在异步之后执行，读 state 会拿到旧闭包；用 ref 判断「失败时弹窗是否仍开着」
+  const isTopUpDialogOpenRef = useRef(false);
   const [isTopUpCardHighlighted, setTopUpCardHighlighted] = useState(false);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confirmedBalanceRef = useRef<number | null>(null);
@@ -54,10 +66,13 @@ export default function DashboardHome() {
       balance: confirmedBalanceRef.current ?? profileRes.user.balance,
       freeQuota: profileRes.user.freeQuota ?? null,
       keyCount: keysRes.keys.filter((k) => k.isActive).length,
+      topUpProviders: profileRes.user.topUpProviders?.length
+        ? profileRes.user.topUpProviders
+        : DEFAULT_TOP_UP_PROVIDERS,
     };
   }, []);
   const {
-    data: { balance, keyCount, freeQuota },
+    data: { balance, keyCount, freeQuota, topUpProviders },
     loading,
     error,
     setData,
@@ -69,7 +84,7 @@ export default function DashboardHome() {
   }
 
   function handleTopUpSettled() {
-    setTopUpAmountLoading(null);
+    setPendingTopUp(null);
   }
 
   const { topUpNotice, setTopUpNotice, setFailedNotice } = useTopUpReturn({
@@ -86,20 +101,50 @@ export default function DashboardHome() {
     };
   }, []);
 
-  async function handleTopUp(amount: number) {
-    setTopUpAmountLoading(amount);
+  function updateTopUpDialogOpen(open: boolean) {
+    isTopUpDialogOpenRef.current = open;
+    setTopUpDialogOpen(open);
+    if (!open) {
+      setTopUpDialogAmount(null);
+      setTopUpDialogError(null);
+    }
+  }
+
+  async function handleTopUp(amount: number, provider: TopUpProvider) {
+    setPendingTopUp({ amount, provider });
     setTopUpNotice(null);
+    setTopUpDialogError(null);
 
     try {
-      const result = await userApi.createTopUpCheckout(amount, locale);
-      trackEvent('topup_checkout_started', { amount });
+      const result = await userApi.createTopUpCheckout(amount, locale, provider);
+      trackEvent('topup_checkout_started', { amount, provider });
       setCustomTag('topup_amount', String(amount));
+      setCustomTag('topup_provider', provider);
       window.location.href = result.url;
     } catch (e) {
-      trackEvent('topup_checkout_failed', { amount });
-      setFailedNotice(e instanceof Error ? e.message : te('topUpFailed'));
-      setTopUpAmountLoading(null);
+      trackEvent('topup_checkout_failed', { amount, provider });
+      const message = e instanceof Error ? e.message : te('topUpFailed');
+      // 弹窗还开着（选支付方式那一步）：就地提示，用户直接换另一种方式重试；否则用页面顶部提示
+      if (isTopUpDialogOpenRef.current) {
+        setTopUpDialogError(message);
+      } else {
+        setFailedNotice(message);
+      }
+      setPendingTopUp(null);
     }
+  }
+
+  // 档位按钮：有多种支付方式时先选方式（金额已定），只有一种时直接跳转
+  function handleAmountClick(amount: number) {
+    if (topUpProviders.length > 1) {
+      setTopUpDialogAmount(amount);
+      setTopUpDialogError(null);
+      isTopUpDialogOpenRef.current = true;
+      setTopUpDialogOpen(true);
+      return;
+    }
+
+    void handleTopUp(amount, topUpProviders[0] ?? 'stripe');
   }
 
   // 余额卡整体可点：滚到充值卡并短暂高亮，承接"点余额想充值"的直觉（issue #23 dead click）
@@ -117,6 +162,9 @@ export default function DashboardHome() {
   // 「充值」按钮：弹金额选择框，是比滚动更直接的充值入口
   function handleAddCreditClick() {
     trackEvent('topup_add_credit_clicked', { balance });
+    setTopUpDialogAmount(null);
+    setTopUpDialogError(null);
+    isTopUpDialogOpenRef.current = true;
     setTopUpDialogOpen(true);
   }
 
@@ -166,7 +214,7 @@ export default function DashboardHome() {
               variant="outline"
               className="relative z-10"
               onClick={handleAddCreditClick}
-              disabled={topUpAmountLoading !== null}
+              disabled={pendingTopUp !== null}
             >
               <Plus size={14} />
               {t('topUp.addCredit')}
@@ -238,12 +286,14 @@ export default function DashboardHome() {
             {TOP_UP_AMOUNTS.map((amount) => (
               <Button
                 key={amount}
-                onClick={() => handleTopUp(amount)}
-                disabled={topUpAmountLoading !== null}
+                onClick={() => handleAmountClick(amount)}
+                disabled={pendingTopUp !== null}
                 size="lg"
                 variant={amount === 20 ? 'press' : 'outline'}
               >
-                {topUpAmountLoading === amount ? t('topUp.redirecting') : t('topUp.button', { amount })}
+                {pendingTopUp?.amount === amount
+                  ? t('topUp.redirectingTo', { provider: TOP_UP_PROVIDER_LABELS[pendingTopUp.provider] })
+                  : t('topUp.button', { amount })}
               </Button>
             ))}
           </div>
@@ -266,8 +316,15 @@ export default function DashboardHome() {
 
       <TopUpDialog
         open={isTopUpDialogOpen}
-        pendingAmount={topUpAmountLoading}
-        onOpenChange={setTopUpDialogOpen}
+        amount={topUpDialogAmount}
+        providers={topUpProviders}
+        pending={pendingTopUp}
+        errorMessage={topUpDialogError}
+        onAmountChange={(next) => {
+          setTopUpDialogAmount(next);
+          setTopUpDialogError(null);
+        }}
+        onOpenChange={updateTopUpDialogOpen}
         onTopUp={handleTopUp}
       />
     </div>

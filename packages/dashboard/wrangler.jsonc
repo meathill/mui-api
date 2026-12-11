@@ -84,13 +84,20 @@
     "GITHUB_CLIENT_ID": "Ov23liArbpaCvUyzy7di",
     "GOOGLE_CLIENT_ID": "553490336811-mmarli7qmgmcsllqbrs9bnr116pj145o.apps.googleusercontent.com",
     "MIMO_BASE_URL": "https://token-plan-cn.xiaomimimo.com/v1",
-    "BLOG_CACHE_VERSION": "v8"
+    "BLOG_CACHE_VERSION": "v8",
+    // Waffo Pancake 充值：WAFFO_ENV 必须与 WAFFO_MERCHANT_ID/WAFFO_PRIVATE_KEY 对应的 API Key 环境一致。
+    // 上线前：商品 publish 到生产、换成正式 API Key，再把 WAFFO_ENV 改为 "prod"（商品 ID 不同时同步更新）。
+    "WAFFO_STORE_ID": "STO_4hjIeKxVsMqMVUXSM6VteE",
+    "WAFFO_ENV": "test",
+    "WAFFO_PRODUCT_IDS": "{\"10\":\"PROD_0XESijejCwm1Hb3oOrH84s\",\"20\":\"PROD_5uXFm1ytD7A2QR7gXeNhyx\",\"50\":\"PROD_3WFVfgWhMfp2Y2DyafMUYa\"}"
   },
   "secrets": {
     "required": [
       "BETTER_AUTH_SECRET",
       "STRIPE_SECRET_KEY",
       "STRIPE_WEBHOOK_SECRET",
+      "WAFFO_MERCHANT_ID",
+      "WAFFO_PRIVATE_KEY",
       "GITHUB_CLIENT_SECRET",
       "GOOGLE_CLIENT_SECRET"
     ]

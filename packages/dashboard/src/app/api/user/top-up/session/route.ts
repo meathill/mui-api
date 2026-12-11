@@ -1,7 +1,8 @@
 import { connection, type NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
-import { isInvalidTopUpSessionId } from '@/lib/top-up';
+import { isInvalidTopUpSessionId, parseTopUpProvider } from '@/lib/top-up';
 import { getTopUpSessionStatus } from '@/lib/top-up-service';
+import { getWaffoTopUpSessionStatus } from '@/lib/top-up-service/waffo';
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -21,10 +22,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: '无效的 sessionId' }, { status: 400 });
     }
 
-    const result = await getTopUpSessionStatus({
-      checkoutSessionId: sessionId,
-      userId: user.id,
-    });
+    // provider 缺省为 stripe，兼容旧回跳链接
+    const provider = parseTopUpProvider(request.nextUrl.searchParams.get('provider'));
+    if (!provider) {
+      return NextResponse.json({ error: '不支持的支付方式' }, { status: 400 });
+    }
+
+    const result =
+      provider === 'waffo'
+        ? await getWaffoTopUpSessionStatus({ sessionId, userId: user.id })
+        : await getTopUpSessionStatus({ checkoutSessionId: sessionId, userId: user.id });
 
     return NextResponse.json(result);
   } catch (error) {
