@@ -97,6 +97,23 @@ export const stripeTopupSessions = sqliteTable('stripe_topup_sessions', {
   completedAt: integer('completed_at', { mode: 'timestamp' }),
 });
 
+export const waffoTopupSessions = sqliteTable('waffo_topup_sessions', {
+  // 我们自己生成的 UUID，同时作为 Waffo 订单的 orderMerchantExternalId
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  amount: real('amount').notNull(),
+  currency: text('currency').notNull().default('USD'),
+  status: text('status').notNull().default('created'),
+  waffoSessionId: text('waffo_session_id'),
+  waffoOrderId: text('waffo_order_id'),
+  paymentId: text('payment_id'),
+  balanceAfter: real('balance_after'),
+  lastError: text('last_error'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
+  completedAt: integer('completed_at', { mode: 'timestamp' }),
+});
+
 export const usageStats = sqliteTable('usage_stats', {
   id: text('id').primaryKey(),
   granularity: text('granularity').notNull(),

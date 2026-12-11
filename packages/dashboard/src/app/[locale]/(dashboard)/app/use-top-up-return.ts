@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { trackEvent } from '@/lib/analytics';
 import { userApi } from '@/lib/api';
-import { isInvalidTopUpSessionId } from '@/lib/top-up';
+import { DEFAULT_TOP_UP_PROVIDER, isInvalidTopUpSessionId, parseTopUpProvider } from '@/lib/top-up';
 
 export const TOP_UP_POLL_INTERVAL_MS = 2_000;
 export const TOP_UP_SESSION_MAX_POLLS = 30;
@@ -34,6 +34,8 @@ export function useTopUpReturn({ onBalanceUpdate, onTopUpSettled }: UseTopUpRetu
   const searchParams = useSearchParams();
   const topUp = searchParams.get('topUp');
   const sessionId = searchParams.get('session_id');
+  // 回跳 URL 带 provider=waffo 才走 Waffo；缺省或未知值按 Stripe 处理，兼容旧回跳链接
+  const provider = parseTopUpProvider(searchParams.get('provider')) ?? DEFAULT_TOP_UP_PROVIDER;
   const [topUpNotice, setTopUpNotice] = useState<TopUpNotice | null>(null);
 
   const tRef = useRef(t);
@@ -158,7 +160,7 @@ export function useTopUpReturn({ onBalanceUpdate, onTopUpSettled }: UseTopUpRetu
 
     async function pollSession(attempt: number) {
       try {
-        const result = await userApi.getTopUpSession(checkoutSessionId);
+        const result = await userApi.getTopUpSession(checkoutSessionId, provider);
         if (isDisposed) {
           return;
         }
@@ -213,7 +215,7 @@ export function useTopUpReturn({ onBalanceUpdate, onTopUpSettled }: UseTopUpRetu
         pollTimer = null;
       }
     };
-  }, [pathname, sessionId, setFailedNotice, topUp]);
+  }, [pathname, provider, sessionId, setFailedNotice, topUp]);
 
   return {
     topUpNotice,

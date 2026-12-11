@@ -56,7 +56,9 @@ jobs:
       - run: pnpm --filter mui-api run test:e2e
 
   dashboard-e2e:
-    runs-on: ubuntu-latest
+    # ubuntu-latest 已切到 26.04，其预置的 packages.microsoft.com apt 源返回 403，
+    # 会导致 playwright install --with-deps 失败；固定 24.04 直到该问题解决
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

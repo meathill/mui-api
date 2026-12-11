@@ -5,6 +5,7 @@
 
 import type { FreeQuotaStatus, GlobalConfig } from '@muirouter/shared-db/types';
 import { buildQuery } from './query';
+import type { TopUpProvider } from './top-up';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -169,14 +170,16 @@ export const userApi = {
   getUsage: (params: Omit<UsageQueryParams, 'userId'>) =>
     request<{ logs: UsageLog[]; pagination: Pagination }>(`/api/user/usage?${buildQuery(params)}`),
 
-  createTopUpCheckout: (amount: number, locale?: string) =>
+  createTopUpCheckout: (amount: number, locale?: string, provider?: TopUpProvider) =>
     request<TopUpCheckoutResult>('/api/user/top-up/checkout', {
       method: 'POST',
-      body: JSON.stringify({ amount, locale }),
+      body: JSON.stringify({ amount, locale, provider }),
     }),
 
-  getTopUpSession: (sessionId: string) =>
-    request<TopUpSessionResult>(`/api/user/top-up/session?${new URLSearchParams({ sessionId })}`),
+  getTopUpSession: (sessionId: string, provider?: TopUpProvider) =>
+    request<TopUpSessionResult>(
+      `/api/user/top-up/session?${new URLSearchParams(provider ? { provider, sessionId } : { sessionId })}`,
+    ),
 };
 
 // 向后兼容，管理员页面使用
@@ -194,6 +197,8 @@ export interface UserInfo {
   maxConcurrency: number;
   rateMultiplier: number;
   createdAt: string | null;
+  // 当前可用的充值渠道；旧版本接口没有该字段，按只有 Stripe 处理
+  topUpProviders?: TopUpProvider[];
 }
 
 export interface ModelInfo {

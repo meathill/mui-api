@@ -509,6 +509,22 @@ D1_ERROR: Network connection lost.
 
 **踩过的坑：`URLSearchParams` 编码 `{CHECKOUT_SESSION_ID}` 导致 Stripe 不替换回跳占位符**（issue #26）。`buildReturnUrl` 用 `url.searchParams.set('session_id', '{CHECKOUT_SESSION_ID}')` 会把 `{}` 编码为 `%7B%7D`，Stripe `success_url` 仅识别未编码字面量 `{CHECKOUT_SESSION_ID}`，导致用户回跳带着字面量占位符且轮询/清理失效。修复：`buildReturnUrl` 仅定点将 `%7BCHECKOUT_SESSION_ID%7D` 还原为字面量（其余参数保持正常编码），同时在 `GET /api/user/top-up/session` 与前端 `useTopUpReturn` 中拦截 `{...}` / `%7B...` 占位符——前端跳过会话查询与 `topup_returned_success` 埋点，改走「充值处理中」+ 余额短轮询并清理 URL query。
 
+### Waffo Pancake 充值与 Stripe 并存（2026-12-10）
+
+**决策**：Waffo Pancake（MoR）作为第二个充值渠道，和 Stripe 并存而不是替换；两者共用 `recharge_logs(source, source_id)` 唯一索引做入账幂等（Waffo 用 `source='waffo_pancake'`、`source_id=paymentId`）。Stripe 流程代码未改动。
+
+**设计要点**：
+
+- **自有会话 ID**：Waffo 的 checkout session ID 也以 `cs_` 开头，和 Stripe 同格式，无法靠前缀区分。所以创建结账前先写 `waffo_topup_sessions`（id 是我们生成的 UUID），同时作为 `orderMerchantExternalId` 传给 Waffo，webhook 靠它找回本地会话；回跳 URL 和会话查询接口都带 `provider=waffo`（缺省 `stripe`，兼容旧链接）。
+- **入账金额取自本地行**：Waffo 是 MoR，可能在商品价格之外加税，webhook 里的金额不可作为入账依据。webhook 只用来校验：小计或含税总额之一等于档位金额即通过（兼容税另加与含税两种定价）。
+- **webhook 验签公钥是平台级共用的**：同一 Waffo 平台所有店铺共用一对 test / prod 公钥，任何店铺都能发出「签名有效」的事件。因此除了验签，必须再核对 `storeId === WAFFO_STORE_ID` 和 `mode === WAFFO_ENV`，并要求 `merchantProvidedBuyerIdentity` 与会话行用户一致。
+- **状态码语义**：验签/店铺/环境不符 400；入账出错 500、同一会话正被处理 503（让 Waffo 重投）；已付款但校验不通过的订单返回 200 并把会话标记 `failed` + `last_error`（重试不会好转，只记录等人工核对）。
+- **没有 cancelUrl**：Waffo 结账不支持取消回跳，用户中途关页只会留下一条 `created` 记录，不会出现「支付已取消」提示。
+- **配置灰度**：`WAFFO_PRODUCT_IDS` 三档不全 / 密钥或环境缺失时，`GET /api/user` 不返回 `waffo`，前端自动只展示 Stripe。
+- **已知窗口（与 Stripe 流程相同）**：`addWalletBalance` 成功后、写 `recharge_logs` 前崩溃，会话标记 `failed` 后被重投会重复加余额。WalletDO 的 `/add` 目前没有幂等键，彻底消除需要在 WalletDO 增加按 `source_id` 去重。
+
+**测试方式**：入账逻辑的单测用 `node:sqlite` 的真实 SQLite 执行仓库里的 migration（`src/test/sqlite-d1.ts`），而不是 mock 调用，这样原子 claim、唯一索引、并发投递这些依赖真实 SQL 语义的行为才被如实验证。
+
 ### 用量统计增加用户维度、新增用户详情页
 
 **决策**：新增 `/admin/users/[userId]` 详情页，聚合展示指定用户的信息卡、充值记录、用量记录、按天用量统计（趋势图 + 明细表），并从用户管理、用量统计、统计分析三处提供跳转入口；`RechargeLogTable` / `UsageLogTable` / `lib/date-ranges.ts` 抽出供多处复用。充值/用量列表页同时支持 URL 参数 `userId` 预填筛选，配合详情页"查看全部"链接跳转定位。

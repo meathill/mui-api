@@ -2,6 +2,18 @@
 
 进行中任务与近期规划。已完成任务的明细见 git log 与对应 GitHub issue 评论，不在此处保留归档。
 
+## 进行中：Waffo Pancake 充值接入（2026-12-10，分支 feat/waffo-pancake-topup）
+
+目标：Waffo Pancake 作为第二个充值渠道，与 Stripe 并存；先选金额再选支付方式，失败可换另一种。
+
+- [x] SDK 接入、`WAFFO_*` 配置、migration 0033、创建结账、webhook 入账、接口 `provider` 参数、两步 UI、8 语言文案
+- [x] 单测（dashboard 451 项）、typecheck、OpenNext build 通过；test 模式 API 真实调用通过
+- [ ] test 环境真实付款 + webhook 投递验证（确认税费口径：小计/含税总额）
+- [x] 生产配置：`WAFFO_PRIVATE_KEY`（生产 key）已写入线上 secret，`WAFFO_MERCHANT_ID` 与 `WAFFO_ENV=prod` 已写入 vars
+- [ ] 合并前：migration 0033 → 商品 publish 到生产 → 注册生产 webhook → 生产小额验证（清单见 DEPLOYMENT.md）
+- [ ] 更新 `terms.mdx` / `terms.zh.mdx` 中「Stripe 是唯一支付处理方」的表述
+- [ ] 验收后清理本节，并考虑给 WalletDO `/add` 加幂等键（见 DEV_NOTE）
+
 ## 进行中：admin 用户管理操作优化（2026-12-09）
 
 目标：用户列表操作列改为图标按钮，补齐禁用与调整余额入口，详情页复用并发数/倍率编辑弹窗。
