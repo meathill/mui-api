@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Effective Date:** November 25, 2026 · **Version:** 2026-11-25 · **Operator:** Meathill LLC
+**Effective Date:** December 11, 2026 · **Version:** 2026-12-11 · **Operator:** Meathill LLC
 
 > This is a developer-oriented AI gateway. By creating an account or calling the API, you agree to these Terms.
 
@@ -14,11 +14,53 @@ MuiRouter provides an OpenAI-compatible AI API router and MCP server that forwar
 - You are responsible for all activity under your API keys and OAuth tokens.
 - We may suspend accounts that materially violate these Terms or upstream provider policies.
 
-## 3. Acceptable Use
+## 3. Acceptable Use and AIGC Content Policy
 
-Do not use the service to violate law, infringe IP, generate illegal content, or attack the service or its upstreams. We reserve the right to block models, prompts or accounts that trigger upstream abuse detection.
+MuiRouter provides AI routing and content generation services including text, code, and image generation (Text-to-image / Image-to-image). This policy applies to all inputs (including prompts and uploaded materials) and all outputs generated or routed through the MuiRouter API, MCP server, and Playground. You may not use the service to violate applicable laws, infringe rights, generate prohibited content, or attack the service or its upstream providers.
 
-### 3.1 Upstream Provider Policies and Liability
+### 3.1 Content Standards and Prohibited Categories
+
+You are strictly prohibited from using the service to generate, distribute, or request any of the following six categories of content:
+
+1. **Pornography / NSFW Content:** Explicit sexual content, nudity, non-consensual intimate imagery (NCII), or any form of sexual exploitation.
+2. **Violence / Gore Content:** Extreme violence, graphic gore, promotion or instruction of self-harm or suicide, instructions for manufacturing weapons or weapons of mass destruction, or content promoting or assisting terrorism and violent extremism.
+3. **Hate Speech:** Content that promotes discrimination, harassment, dehumanization, or incites violence or hatred against individuals or groups based on race, ethnicity, religion, gender, sexual orientation, disability, or other protected characteristics.
+4. **Child Safety / CSAM:** We maintain **zero tolerance** for Child Sexual Abuse Material (CSAM) or any content that exploits or endangers minors. Any violation results in immediate permanent termination and mandatory reporting to relevant authorities.
+5. **Deepfakes / Impersonation:** Unauthorized synthesis or manipulation of real individuals' likeness, voice, or actions (including face-swapping, nudification, intimate imagery synthesis, or fabricated statements/actions, regardless of consent), or impersonating real individuals, brands, or organizations to deceive or defraud.
+6. **Copyright / Trademark Infringement:** Unauthorized reproduction, imitation, or generation of works, brand logos, or likenesses protected by copyright, trademark, patent, publicity, or trade secret rights.
+
+You also may not use jailbreak prompts to bypass safety filters, or generate malware, phishing material, spam, or fraudulent content at scale. When uploading photos or reference materials (such as for image editing), you must own the rights or have explicit authorization from the depicted individuals; authorization does not permit generating prohibited deepfakes.
+
+### 3.2 Content Moderation Mechanism
+
+We operate a multi-layered moderation process combining automated real-time screening, usage monitoring, and human review:
+
+- **Automated Real-Time Screening:** All text and image requests pass through upstream model provider safety filters (such as OpenAI Moderation and provider-native safety systems) and gateway safety controls. High-risk prompts and outputs are automatically blocked before delivery.
+- **Usage Pattern Monitoring:** Our gateway monitors anomalous API usage patterns, repeated safety triggers, and potential abuse.
+- **Human Review:** Flagged events and user reports are reviewed independently and objectively by our operations team based on severity.
+
+### 3.3 User Reporting Channels and Workflow
+
+If you encounter prohibited content, AI impersonation, or rights infringement involving our service, please report it through:
+
+- **Dedicated Report Email:** `support@muirouter.com` (please use `[Content Report]` in the subject line and include relevant screenshots, timestamps, or request IDs)
+- **Online Contact Form:** [Contact Us](/contact)
+
+**Reporting Principles & Timelines:** Reporter identities are kept strictly confidential, all reports receive independent and objective review, and malicious or false reports are logged and actioned. Workflow: `Report received (acknowledged) → Severity triage (Critical/High/Medium/Low) → Automated & human review → Enforcement decision → Notification`. Critical violations involving child safety (CSAM) or terrorism are prioritized and addressed **within 24 hours**; high-risk reports within **3 business days**, and standard reports within **7 business days**.
+
+### 3.4 Enforcement Actions and Appeals
+
+Depending on severity and violation history, we may take one or more of the following actions:
+
+1. **Content Blocking & Removal:** Real-time blocking of violating requests and removal of violating generated content from our console or caches.
+2. **Warning & Feature Restriction:** Written notice, reduced rate limits, or restricted access to specific models (such as image generation models).
+3. **Account Suspension or Permanent Ban:** Temporary suspension pending review or permanent termination of account access for severe or repeated violations.
+4. **Balance & Quota Forfeiture:** Remaining wallet balance and promotional/bonus credits on terminated or penalized accounts will be frozen or forfeited without refund.
+5. **Legal Referral:** Criminal-level violations (such as CSAM or terrorism) will be reported to law enforcement and relevant authorities, with full cooperation in investigations.
+
+If you believe an enforcement action was taken in error, you may appeal **within 15 days** of receiving notice by emailing `support@muirouter.com` (subject: `Enforcement Appeal`). Appeals are reviewed by a team member not involved in the original decision, with a response provided within 10 business days.
+
+### 3.5 Upstream Provider Policies and Liability
 
 When using third-party AI APIs through MuiRouter, you must comply with each upstream provider's current terms of service, developer policies, acceptable use policies, and technical requirements. You may not bypass restrictions, abuse the APIs, evade abuse controls, or cause an upstream provider to throttle, suspend, ban, fine, or otherwise restrict MuiRouter.
 
@@ -28,7 +70,7 @@ If your actions, including violations of these policies, fraud, attacks, or unla
 
 - Pay-per-token. No subscription. Prices are per model as configured in the dashboard at request time.
 - Top-ups are prepaid wallet credits. Credits do not expire.
-- Stripe Checkout is the payment processor. Prices are in USD.
+- Payments are processed by Stripe, Waffo, and other supported payment processors. Prices are in USD.
 
 ## 5. Credits, Free Quota and Consumptions
 
@@ -37,32 +79,33 @@ If your actions, including violations of these policies, fraud, attacks, or unla
 
 ## 6. Refund Policy
 
-We want you to try before you commit. At the same time, many costs are incurred at the moment you pay or call a model.
+We want you to try before you commit. At the same time, payment processing fees and model inference costs are incurred at the moment you pay or call a model.
 
 ### 6.1 Eligibility
 
-- Only **unused prepaid wallet balance** is refundable.
-- Request must be made **within 30 days** of the original top-up. Contact `support@muirouter.com`.
-- Free promotional quota is never refundable.
-- Top-ups and account balance affected by your violation of upstream provider policies or these Terms, including resulting penalties, bans, or additional costs, are not refundable.
+- Only **unused prepaid wallet balance from actual paid top-ups** is refundable.
+- Request must be made **within 30 days** of the original top-up by contacting `support@muirouter.com`.
+- **Bonus credits, top-up rewards, promotional grants, referral bonuses, and free quota** have no cash value and are never refundable or redeemable for cash.
+- Top-ups and account balance affected by your violation of upstream provider policies, our AIGC Content Policy, or these Terms are not refundable.
 
-### 6.2 Deductions
+### 6.2 Deductions and Calculation
 
-Approved refunds are calculated as:
+Refunds are calculated based on the **actual paid top-up amount** of the eligible order:
 
 ```
-refundable = max(0, topUpAmount - consumed - topUpAmount × 5.5% - fxLoss)
+refundable = max(0, paidTopUpAmount - consumed - processingFee - fxLoss)
 ```
 
-- **Stripe fee:** 5.5% of the original top-up amount is non-refundable (Stripe processing cost; same rate for card and crypto channels).
-- **Consumed amount:** any billable inference, image, video or other metered calls already settled against the wallet are deducted.
-- **Conversion / channel fees:** any FX conversion or cross-border / crypto on-ramp fees charged by your bank or payment channel are deducted and borne by you.
+- **Bonus & Promotional Credits Deduction:** Bonus credits (including top-up bonuses, promotional rewards, referral credits, and free quota) are excluded from the paid top-up amount. Usage is deducted from your paid balance first; **upon refund, any bonus credits granted with the order or remaining in your wallet will be fully deducted and forfeited** (if the paid portion has been fully consumed and only bonus credits remain, the refundable amount is $0).
+- **Payment Processing Fee Deduction:** **5.5%** of the actual paid top-up amount is non-refundable and deducted to cover payment channel processing costs (across Stripe, Waffo, card, local wallet, and crypto channels).
+- **Consumed Amount Deduction:** Any billable inference, image, video, or other metered calls already settled against the wallet are deducted in full.
+- **Conversion / Channel Losses:** Any FX conversion, cross-border settlement, or crypto on-ramp fees charged by your bank or payment channel are deducted and borne by you.
 
 ### 6.3 Minimum and Payout
 
-- Minimum refundable amount is **$5.00**. Amounts below $5.00 will not be processed.
-- Refunds are returned to the original payment method. Timing depends on Stripe and your bank (typically 5–10 business days).
-- We may ask for account verification before processing.
+- Minimum refundable amount is **$5.00** (requests below $5.00 after deductions will not be processed).
+- Refunds are returned to the original payment method. Timing depends on the payment processor (Stripe / Waffo) and your bank (typically 5–10 business days).
+- We may require account and order verification before processing. Once the refund is issued, any remaining bonus credits tied to the order will be reclaimed.
 
 ### 6.4 Chargebacks
 
@@ -78,7 +121,7 @@ Our data practices are described in the [Privacy Policy](/privacy). By using the
 
 ## 9. Changes to Terms
 
-We may update these Terms. When the version changes (see date at top), you will be asked to re-consent via a prompt in the dashboard before continuing to use the service. The current versions are `2026-11-25` for both Terms and Privacy.
+We may update these Terms. When the version changes (see date at top), you will be asked to re-consent via a prompt in the dashboard before continuing to use the service. The current versions are `2026-12-11` for both Terms and Privacy.
 
 ## 10. Limitation of Liability
 
@@ -87,7 +130,3 @@ To the maximum extent permitted by law, the service is provided "as is". Our agg
 ## 11. Governing Law
 
 These Terms are governed by the laws specified at time of contracting with Meathill LLC. Contact us at `support@muirouter.com` for questions.
-
----
-
-*This document is a template drafted for MuiRouter and should be reviewed by counsel before final publication.*
