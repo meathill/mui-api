@@ -1,4 +1,5 @@
 import type { Context, Next } from 'hono';
+import { BUILD_COMMIT } from '../lib/build-info';
 
 /**
  * 请求日志中间件
@@ -34,8 +35,9 @@ export async function loggerMiddleware(c: Context, next: Next) {
   const duration = Date.now() - start;
   const status = c.res.status;
 
-  // 关键：让浏览器也能看到部署是否更新（Playground 不用看日志也能验证）
-  c.header('x-mui-api-version', '2026-08-27T16:30:00Z-openai-direct-smart');
+  // 关键：让浏览器也能看到部署是否更新（Playground 不用看日志也能验证）。
+  // 值为构建期注入的 git 短 SHA（脏工作区带 -dirty），构建时间为 /health 的 version。
+  c.header('x-mui-api-version', BUILD_COMMIT);
   c.header('x-mui-api-colo', colo);
   c.header('x-mui-api-country', country);
 

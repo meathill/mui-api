@@ -1,20 +1,21 @@
 import { Hono } from 'hono';
+import { BUILD_COMMIT, BUILD_VERSION } from '../lib/build-info';
+import { openAIDirectBaseURL, openAIGatewayBase } from '../services/provider-base-urls';
 import type { CloudflareBindings } from '../types';
-
-const BUILD_VERSION = '2026-08-27T16:30:00Z-openai-direct-smart';
-const BUILD_COMMIT = '63c0ad8+smart';
 
 const health = new Hono<{ Bindings: CloudflareBindings }>();
 
 health.get('/health', (c) => {
   const cf = (c.req.raw as unknown as { cf?: Record<string, unknown> }).cf;
+  // 与 provider-dispatch 的优先级保持一致：有 Gateway token 就走 Gateway，否则直连。
+  const openAIViaGateway = Boolean(c.env.CF_AIG_TOKEN);
   return c.json({
     status: 'ok',
     version: BUILD_VERSION,
     commit: BUILD_COMMIT,
     placement: 'smart',
-    openai_direct: Boolean(c.env.OPENAI_API_KEY),
-    openai_base_url: c.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1',
+    openai_direct: !openAIViaGateway,
+    openai_base_url: openAIViaGateway ? openAIGatewayBase(c.env) : openAIDirectBaseURL(c.env),
     gateway: `${c.env.CF_ACCOUNT_ID}/${c.env.CF_GATEWAY_ID}`,
     cf: cf
       ? {
@@ -67,6 +68,7 @@ health.get('/debug', async (c) => {
       CF_GATEWAY_ID: c.env.CF_GATEWAY_ID,
       OPENAI_BASE_URL: c.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1',
       has_OPENAI_API_KEY: Boolean(c.env.OPENAI_API_KEY),
+      has_CF_AIG_TOKEN: Boolean(c.env.CF_AIG_TOKEN),
     },
     timestamp: new Date().toISOString(),
   });
