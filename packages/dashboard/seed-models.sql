@@ -1,4 +1,5 @@
 INSERT INTO models (id, provider, upstream_model_id, input_price, output_price, markup_rate, cached_input_price, cache_write_price, long_context_threshold_tokens, long_context_input_price, long_context_cached_input_price, long_context_cache_write_price, long_context_output_price) VALUES
+  ('gpt-6.3-astra', 'openai', 'gpt-6.3-astra', 8, 40, 1, 0.4, 10, 272000, 16, 0.8, 20, 60),
   ('gpt-6.2-astra', 'openai', 'gpt-6.2-astra', 8, 40, 1, 0.4, 10, 272000, 16, 0.8, 20, 60),
   ('gpt-6.2-sol', 'openai', 'gpt-6.2-sol', 2, 10, 1, 0.1, 2.5, 272000, 4, 0.2, 5, 15),
   ('gpt-6.2', 'openai', 'gpt-6.2-sol', 2, 10, 1, 0.1, 2.5, 272000, 4, 0.2, 5, 15),

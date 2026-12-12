@@ -10,6 +10,18 @@ import {
 
 export const OPENAI_MODELS: NewModel[] = [
   // OpenAI
+  // GPT-6.3 Astra（2026-12-11 发布）：新旗舰，延续 $8/$40 定价与 5% 缓存读（$0.40），支持原生音视频与最长 24h Persistent mode，API 提速 25%
+  // @see https://openai.com/index/introducing-gpt-6-3-astra/
+  {
+    id: 'gpt-6.3-astra',
+    provider: 'openai',
+    upstreamModelId: 'gpt-6.3-astra',
+    inputPrice: 8,
+    outputPrice: 40,
+    markupRate: 1,
+    ...openaiCache5Percent(8),
+    ...openaiLongContext5Percent(8, 40),
+  },
   // GPT-6.2 Astra（2026-11-17 发布）：新旗舰，标准输入/输出较 GPT-6 Astra 降价 20%（$8/$40），缓存读降 60% 至 $0.40（5%）
   // @see https://developers.openai.com/api/docs/models/gpt-6.2-astra
   {
