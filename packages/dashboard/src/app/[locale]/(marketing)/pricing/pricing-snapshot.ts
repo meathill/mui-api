@@ -41,7 +41,7 @@ async function queryPricingSnapshot(): Promise<PricingSnapshot> {
   };
 }
 
-export const loadPricingSnapshot = unstable_cache(queryPricingSnapshot, ['pricing-snapshot-v2'], {
+export const loadPricingSnapshot = unstable_cache(queryPricingSnapshot, ['pricing-snapshot-v3'], {
   revalidate: PUBLIC_CONTENT_REVALIDATE_SECONDS,
   tags: [PRICING_MODELS_TAG],
 });

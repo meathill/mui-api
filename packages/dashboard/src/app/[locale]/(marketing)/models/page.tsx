@@ -117,7 +117,7 @@ async function queryAllModels(): Promise<ProviderSection[]> {
   }));
 }
 
-const loadAllModels = unstable_cache(queryAllModels, ['models-catalog-v2'], {
+const loadAllModels = unstable_cache(queryAllModels, ['models-catalog-v3'], {
   revalidate: PUBLIC_CONTENT_REVALIDATE_SECONDS,
   tags: [PRICING_MODELS_TAG],
 });

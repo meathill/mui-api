@@ -10,6 +10,18 @@ import {
 
 export const OPENAI_MODELS: NewModel[] = [
   // OpenAI
+  // GPT-6.3 Astra（2026-12-11 发布）：新旗舰，延续 $8/$40 定价与 5% 缓存读（$0.40），支持原生音视频与最长 24h Persistent mode，API 提速 25%
+  // @see https://openai.com/index/introducing-gpt-6-3-astra/
+  {
+    id: 'gpt-6.3-astra',
+    provider: 'openai',
+    upstreamModelId: 'gpt-6.3-astra',
+    inputPrice: 8,
+    outputPrice: 40,
+    markupRate: 1,
+    ...openaiCache5Percent(8),
+    ...openaiLongContext5Percent(8, 40),
+  },
   // GPT-6.2 Astra（2026-11-17 发布）：新旗舰，标准输入/输出较 GPT-6 Astra 降价 20%（$8/$40），缓存读降 60% 至 $0.40（5%）
   // @see https://developers.openai.com/api/docs/models/gpt-6.2-astra
   {
@@ -181,6 +193,26 @@ export const OPENAI_MODELS: NewModel[] = [
     longContextCachedInputPrice: null,
     longContextCacheWritePrice: null,
     longContextOutputPrice: null,
+  },
+  // GPT-Image 2.6（Sunburst / Flare）：文本输入 $5.00、图像输入 $8.00、缓存输入 $1.25/$2.00、图像输出 $30.00，与 gpt-image-2 同结构按图像输入 $8 / 输出 $30 记
+  // @see https://developers.openai.com/api/docs/pricing
+  {
+    id: 'gpt-image-2.6-sunburst',
+    provider: 'openai',
+    upstreamModelId: 'gpt-image-2.6-sunburst',
+    inputPrice: 8,
+    outputPrice: 30,
+    markupRate: 1,
+    ...NO_CACHE_NO_TIER,
+  },
+  {
+    id: 'gpt-image-2.6-flare',
+    provider: 'openai',
+    upstreamModelId: 'gpt-image-2.6-flare',
+    inputPrice: 8,
+    outputPrice: 30,
+    markupRate: 1,
+    ...NO_CACHE_NO_TIER,
   },
   {
     id: 'gpt-image-2',
