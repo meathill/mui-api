@@ -8,6 +8,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import { OTPField, OTPFieldInput } from '@/components/ui/otp-field';
 import { getAuthEmailDefaultName, hasAuthEmailAlias, normalizeAuthEmail } from '@/lib/auth-email';
+import { resolveNextIntlRedirectPath } from '@/lib/auth-redirect';
 import { authClient } from '@/lib/auth-client';
 
 const OTP_LENGTH = 6;
@@ -16,9 +17,10 @@ const OTP_SLOT_KEYS = Array.from({ length: OTP_LENGTH }, (_, index) => `otp-slot
 
 interface EmailOtpFormProps {
   mode: 'login' | 'register';
+  nextPath?: string | null;
 }
 
-export function EmailOtpForm({ mode }: EmailOtpFormProps) {
+export function EmailOtpForm({ mode, nextPath }: EmailOtpFormProps) {
   const router = useRouter();
   const t = useTranslations('authOtp');
   const registerT = useTranslations('register');
@@ -115,7 +117,7 @@ export function EmailOtpForm({ mode }: EmailOtpFormProps) {
         setOtp('');
         return;
       }
-      router.push('/app');
+      router.push(resolveNextIntlRedirectPath(nextPath));
       router.refresh();
     } catch {
       setError(mode === 'login' ? t('loginFailed') : t('registerFailed'));

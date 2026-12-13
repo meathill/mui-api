@@ -271,7 +271,11 @@
     "termsLink": "conditions d'utilisation",
     "legalAnd": " et notre ",
     "privacyLink": "politique de confidentialité",
-    "legalSuffix": "."
+    "legalSuffix": ".",
+    "oauthLoginClientHint": "Connectez-vous pour continuer l'autorisation de {client}.",
+    "oauthLoginGenericHint": "Connectez-vous pour continuer l'autorisation de l'application.",
+    "oauthRegisterClientHint": "Inscrivez-vous pour continuer l'autorisation de {client}.",
+    "oauthRegisterGenericHint": "Inscrivez-vous pour continuer l'autorisation de l'application."
   },
   "sidebar": {
     "console": "Console",

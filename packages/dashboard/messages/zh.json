@@ -271,7 +271,11 @@
     "termsLink": "《使用协议》",
     "legalAnd": "和",
     "privacyLink": "《隐私政策》",
-    "legalSuffix": "。"
+    "legalSuffix": "。",
+    "oauthLoginClientHint": "登录后将继续为 {client} 授权。",
+    "oauthLoginGenericHint": "登录后将继续完成应用授权。",
+    "oauthRegisterClientHint": "注册后将继续为 {client} 授权。",
+    "oauthRegisterGenericHint": "注册后将继续完成应用授权。"
   },
   "sidebar": {
     "console": "控制台",

@@ -271,7 +271,11 @@
     "termsLink": "利用規約",
     "legalAnd": "と",
     "privacyLink": "プライバシーポリシー",
-    "legalSuffix": "に同意したものとみなされます。"
+    "legalSuffix": "に同意したものとみなされます。",
+    "oauthLoginClientHint": "ログインして {client} の認可を続行します。",
+    "oauthLoginGenericHint": "ログインしてアプリの認可を続行します。",
+    "oauthRegisterClientHint": "登録して {client} の認可を続行します。",
+    "oauthRegisterGenericHint": "登録してアプリの認可を続行します。"
   },
   "sidebar": {
     "console": "コンソール",

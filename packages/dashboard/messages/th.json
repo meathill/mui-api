@@ -271,7 +271,11 @@
     "termsLink": "ข้อกำหนดการใช้งาน",
     "legalAnd": "และ",
     "privacyLink": "นโยบายความเป็นส่วนตัว",
-    "legalSuffix": "ของเรา"
+    "legalSuffix": "ของเรา",
+    "oauthLoginClientHint": "เข้าสู่ระบบเพื่อดำเนินการอนุญาตให้ {client} ต่อ",
+    "oauthLoginGenericHint": "เข้าสู่ระบบเพื่อดำเนินการอนุญาตแอปต่อ",
+    "oauthRegisterClientHint": "สมัครสมาชิกเพื่อดำเนินการอนุญาตให้ {client} ต่อ",
+    "oauthRegisterGenericHint": "สมัครสมาชิกเพื่อดำเนินการอนุญาตแอปต่อ"
   },
   "sidebar": {
     "console": "คอนโซล",

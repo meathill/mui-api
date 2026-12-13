@@ -271,7 +271,11 @@
     "termsLink": "Terms of Service",
     "legalAnd": " and ",
     "privacyLink": "Privacy Policy",
-    "legalSuffix": "."
+    "legalSuffix": ".",
+    "oauthLoginClientHint": "Log in to continue authorizing {client}.",
+    "oauthLoginGenericHint": "Log in to continue authorizing the app.",
+    "oauthRegisterClientHint": "Sign up to continue authorizing {client}.",
+    "oauthRegisterGenericHint": "Sign up to continue authorizing the app."
   },
   "sidebar": {
     "console": "Console",

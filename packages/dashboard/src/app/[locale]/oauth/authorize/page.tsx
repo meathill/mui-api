@@ -3,7 +3,9 @@ import { redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { oauthClients } from '@/db/app-schema';
+import { buildAuthPageHref, localizePath } from '@/lib/auth-redirect';
 import { getDb } from '@/lib/db';
+import { getResolvedLocale } from '@/lib/seo';
 import { getSession } from '@/lib/session';
 
 // 授权页依赖 session 与 query，必须 request-time。
@@ -33,8 +35,15 @@ type AuthorizeQuery = {
   response_type?: string;
 };
 
-export default async function AuthorizePage({ searchParams }: { searchParams: Promise<AuthorizeQuery> }) {
-  const params = await searchParams;
+export default async function AuthorizePage({
+  params: routeParams,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<AuthorizeQuery>;
+}) {
+  const [{ locale }, params] = await Promise.all([routeParams, searchParams]);
+  const resolvedLocale = getResolvedLocale(locale);
   const clientId = params.client_id?.trim() ?? '';
   const redirectUri = params.redirect_uri?.trim() ?? '';
   const state = params.state?.trim() ?? '';
@@ -91,7 +100,8 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
     nextUrl.searchParams.set('state', state);
     nextUrl.searchParams.set('scope', scope.join(','));
     nextUrl.searchParams.set('response_type', 'code');
-    redirect(`/login?next=${encodeURIComponent(nextUrl.pathname + nextUrl.search)}`);
+    const loginHref = buildAuthPageHref('/login', `${nextUrl.pathname}${nextUrl.search}`);
+    redirect(localizePath(loginHref, resolvedLocale));
   }
 
   return (

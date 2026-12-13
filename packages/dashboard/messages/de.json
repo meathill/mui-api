@@ -271,7 +271,11 @@
     "termsLink": "Nutzungsbedingungen",
     "legalAnd": " und der ",
     "privacyLink": "Datenschutzerklärung",
-    "legalSuffix": " zu."
+    "legalSuffix": " zu.",
+    "oauthLoginClientHint": "Melde dich an, um die Autorisierung für {client} fortzusetzen.",
+    "oauthLoginGenericHint": "Melde dich an, um die App-Autorisierung fortzusetzen.",
+    "oauthRegisterClientHint": "Registriere dich, um die Autorisierung für {client} fortzusetzen.",
+    "oauthRegisterGenericHint": "Registriere dich, um die App-Autorisierung fortzusetzen."
   },
   "sidebar": {
     "console": "Konsole",
