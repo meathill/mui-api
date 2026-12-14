@@ -16,7 +16,7 @@
 
 ## 注册页性能（2026-11-29 处理 issue #24 时发现）
 
-- **直接访问 `/register` 的 TTFB 1.4s（Worker 冷启动，与 issue #22 同源）**：本轮只把「营销页点击 → 注册页」链路用 Speculation Rules 预渲染藏了起来，直接落地页仍要过冷启动。候选方案：给静态 HTML 加 CF Cache Rule（需评估 locale 重定向/Set-Cookie 污染与部署后清理）、评估 dashboard 去掉 `placement.smart`。先用 `wrangler tail` 拿线上 isolate 位置与耗时分布再决策。
+- **直接访问 `/register` 的 TTFB 1.4s（Worker 冷启动，与 issue #22 同源）**：本轮只把「营销页点击 → 注册页」链路用 Speculation Rules 预渲染藏了起来，直接落地页仍要过冷启动（2026-12-14 复查 TTFB 2.5–3s）。候选方案：给静态 HTML 加 CF Cache Rule（需评估 locale 重定向/Set-Cookie 污染与部署后清理）、评估 dashboard 去掉 `placement.smart`。先用 `wrangler tail` 拿线上 isolate 位置与耗时分布再决策。
 - **`NextIntlClientProvider` 全量 messages 注入**：`app/[locale]/layout.tsx` 未传 `messages`，next-intl 会把当前 locale 的整包文案序列化进每个页面（en ~90KB、th ~154KB，注册页 HTML 里能搜到 landing page 的 key）。注册页自身很轻，主要重量在整包 messages + marketing header/footer 客户端组件。评估按 layout 分片提供 messages（根 layout 只给通用 namespace，营销/控制台各自补齐），属于跨全站改动。
 
 ## 控制台性能（2026-11-21 排查 issue #22 时发现）

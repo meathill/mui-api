@@ -65,18 +65,6 @@
 - [x] Google Rich Results Test（2026-11-29）：`/pricing` 检出 2 项有效（产品摘要 + 路径），仅有 2 个非严重提示（未填 aggregateRating / review），无错误
 - [x] issue 已关闭（2026-11-29）。后续跟进：下次 Ahrefs 抓取核对 Article missing 比例与 Machine readability，无改善再新开 issue
 
-## 进行中：issue #24 注册页冷加载提速（2026-11-29）
-
-目标：营销页 CTA → `/register` 的点击路径，把 chunk 瀑布藏到点击之前。
-
-- [x] `AuthPrerenderHints`：marketing 布局注入 Speculation Rules，Chrome/Edge 预渲染 `/register`（桌面悬停 moderate，移动端驻留 2s 后 eager，尊重 saveData；仅生产启用，next dev 会按需编译目标路由）
-- [x] 6 处注册 CTA 开 `prefetch`（非 Chrome 兜底）
-- [x] `useAnalyticsReady`：GA/Clarity 在 prerender 激活后才加载，避免虚增 page_view
-- [x] 单测（prerender hints / analytics hook）10 项；e2e 无法覆盖（dev 下预渲染关闭），改为部署后真机/生产测量
-- [x] 部署前测线上基线，部署后对比「点击 → 可交互」：已部署（worker 34aee095 / commit 08bc727）。自动化 Chrome 不触发 prerender，点击路径 4.2s → 2.1–4.2s 主要体现 prefetch 兜底；真实 Chrome 的 prerender 效果需看线上会话
-- [ ] 观察 Clarity 2–3 天：确认「点 Start free → 退回」模式消失后关闭 issue #24
-- 遗留（已记 TODO）：直接访问 `/register` 的 TTFB 冷启动与边缘缓存；`NextIntlClientProvider` 全量 messages 注入
-
 ## 进行中：接入 MiniMax M4、下线 Gemini 4 Argon（2026-12-05）
 
 目标：把上游新旗舰 MiniMax M4 接入模型目录，同时清理已被官方标记 deprecated 的 Gemini 4 Argon。

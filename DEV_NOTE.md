@@ -602,7 +602,9 @@ API Key 验证通过但 KV 中无用户数据时，自动初始化（余额=0）
 - `/login` 不纳入 prerender：它是 `force-dynamic` 且响应带 Set-Cookie，预渲染可能被丢弃并有 cookie 副作用；header 的登录入口本来就走 Next 默认 prefetch。
 - **分析脚本必须保留 prerender 守卫**：prerender 会执行页面 JS，若 GA/Clarity 在隐藏态挂载会虚增 page_view / 回放。`DeferredGoogleAnalytics` 与 `DeferredClarity` 共用 `use-analytics-ready.ts`，要求 `document.readyState === 'complete'` 且 `document.prerendering !== true`，等 `prerenderingchange` 后才放行。改动这两个组件的挂载逻辑时不要绕开该 hook。
 
-**遗留**：直接访问 `/register` 的 TTFB 冷启动与 #22 同源，本轮未动基础设施（CF Cache Rule / Smart Placement），见 TODO.md。
+**验证（2026-12-14 复查）**：部署后 3 天窗口（Clarity `URL=/register` 过滤，机器人已排除）未再出现「点 Start free → 退回」形态；13 条 quick back 会话里 9 条转化为 `/keys`、`/app`、`/playground`，两条营销页出口会话均为 19 页/11 页的重度探索。注意 **Clarity 对 prerender 页面的 LCP 会报伪值**（`/register` 出现 460s：页面在隐藏上下文已绘制，激活时间未从 LCP 扣除）；读 `/register` 性能时要排除 prerender 激活会话，或改用 CrUX/PSI。
+
+**遗留**：直接访问 `/register` 的 TTFB 冷启动与 #22 同源（2026-12-14 复查仍 2.5–3s），本轮未动基础设施（CF Cache Rule / Smart Placement），见 TODO.md。
 
 ### 客户端导航静默失败兜底（issue #27）
 
