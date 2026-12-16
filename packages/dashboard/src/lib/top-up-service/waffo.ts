@@ -21,7 +21,9 @@ import {
   findWaffoTopUpSession,
   insertWaffoTopUpSession,
   updateWaffoTopUpSession,
+  type WaffoTopUpSessionRow,
 } from './waffo-db';
+import { fetchWaffoVerifiedPaymentForSession, type WaffoVerifiedPayment } from './waffo-reconcile';
 
 export const WAFFO_DISABLED_MESSAGE = 'Waffo 支付暂未启用';
 export const WAFFO_CHECKOUT_FAILED_MESSAGE = '创建 Waffo 支付失败，请稍后重试或选择其他支付方式';
@@ -118,13 +120,20 @@ export async function getWaffoTopUpSessionStatus(params: {
   sessionId: string;
   userId: string;
 }): Promise<TopUpSessionStatusResult> {
-  const row = await findWaffoTopUpSession(params.sessionId);
+  let row = await findWaffoTopUpSession(params.sessionId);
   if (!row) {
     throw new Error(WAFFO_SESSION_NOT_FOUND_MESSAGE);
   }
 
   if (row.userId !== params.userId) {
     throw new Error(WAFFO_SESSION_FORBIDDEN_MESSAGE);
+  }
+
+  if (row.status === 'created' || row.status === 'failed') {
+    const reconciled = await reconcileWaffoTopUpSession(row);
+    if (reconciled) {
+      row = reconciled;
+    }
   }
 
   return {
@@ -140,8 +149,12 @@ export async function getWaffoTopUpSessionStatus(params: {
   };
 }
 
-function toCents(value: string | undefined): number | null {
-  if (value === undefined || value === null || value.trim() === '') {
+function toCents(value: string | number | null | undefined): number | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+
+  if (typeof value === 'string' && value.trim() === '') {
     return null;
   }
 
@@ -150,61 +163,76 @@ function toCents(value: string | undefined): number | null {
 }
 
 // 校验订单金额与档位一致。Waffo 是 MoR，可能在商品价格之外加收税费，
-
 // 所以只要「税前小计」或「含税总额」之一等于档位金额即可。入账金额始终取自本地会话行。
-function matchesTierAmount(data: WebhookEvent['data'], amount: number): boolean {
+function matchesTierAmount(candidates: Array<string | number | null | undefined>, amount: number): boolean {
   const expected = Math.round(amount * 100);
-  const candidates = [data.listPrice?.subtotal, data.listPrice?.total, data.subtotal, data.total];
   return candidates.some((candidate) => toCents(candidate) === expected);
 }
 
-// 处理 `order.completed`：校验 → 原子 claim → 加余额 → 记流水 → 标记 credited → 发邮件。
+async function reconcileWaffoTopUpSession(row: WaffoTopUpSessionRow): Promise<WaffoTopUpSessionRow | null> {
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    if (!isWaffoEnabled(env) || !env.WAFFO_STORE_ID) {
+      return null;
+    }
 
-// 调用方需先完成验签，并确认 mode / storeId 与本环境一致。
+    const client = getWaffoClient(env);
+    if (!client) {
+      return null;
+    }
 
-// 抛出的错误视为可重试（路由应返回 5xx 让 Waffo 重投）。
-export async function fulfillWaffoOrderCompleted(event: WebhookEvent): Promise<WaffoFulfillOutcome> {
-  const data = event.data;
-  const sessionId = data.orderMerchantExternalId;
-  if (!sessionId) {
-    return { outcome: 'ignored', reason: '订单没有 orderMerchantExternalId' };
+    const verified = await fetchWaffoVerifiedPaymentForSession({
+      client,
+      row,
+      storeId: env.WAFFO_STORE_ID,
+    });
+    if (!verified) {
+      return null;
+    }
+
+    await creditWaffoTopUpSession(row, verified);
+    return (await findWaffoTopUpSession(row.id)) ?? null;
+  } catch (error) {
+    console.warn(`Waffo 主动对账失败（会话 ${row.id}）:`, error);
+    return null;
   }
+}
 
-  const row = await findWaffoTopUpSession(sessionId);
-  if (!row) {
-    return { outcome: 'ignored', reason: '找不到对应的充值会话' };
-  }
-
+// 共享入账路径：校验 → 原子 claim → 流水幂等检查 → 加余额 → 记流水 → 标记 credited → 发邮件。
+// Webhook 与回跳主动查单共用此路径，依靠 D1 原子 claim 与 recharge_logs 唯一索引防止重复入账。
+async function creditWaffoTopUpSession(
+  row: WaffoTopUpSessionRow,
+  payment: WaffoVerifiedPayment,
+): Promise<WaffoFulfillOutcome> {
   if (row.status === 'credited') {
     return { outcome: 'duplicate' };
   }
 
-  const paymentId = data.paymentId;
-  // 函数声明不继承 row 的非空收窄，先取出要用的值
   const { id: rowId } = row;
   async function reject(reason: string): Promise<WaffoFulfillOutcome> {
-    console.error(`Waffo 充值校验失败（会话 ${rowId}，订单 ${data.orderId}）：${reason}`);
+    console.error(`Waffo 充值校验失败（会话 ${rowId}，订单 ${payment.orderId}）：${reason}`);
     await updateWaffoTopUpSession(rowId, { lastError: reason, status: 'failed' });
     return { outcome: 'rejected', reason };
   }
 
-  if (data.merchantProvidedBuyerIdentity !== row.userId) {
+  if (payment.buyerIdentity !== row.userId) {
     return reject('买家身份与充值会话用户不一致');
   }
 
-  if ((data.currency ?? '').toUpperCase() !== row.currency) {
+  if ((payment.currency ?? '').toUpperCase() !== row.currency) {
     return reject('币种校验失败');
   }
 
+  const paymentId = payment.paymentId;
   if (!paymentId) {
     return reject('事件缺少 paymentId');
   }
 
-  if (data.paymentStatus && data.paymentStatus !== 'succeeded') {
-    return reject(`支付状态不是 succeeded：${data.paymentStatus}`);
+  if (payment.paymentStatus && payment.paymentStatus !== 'succeeded') {
+    return reject(`支付状态不是 succeeded：${payment.paymentStatus}`);
   }
 
-  if (!matchesTierAmount(data, row.amount)) {
+  if (!matchesTierAmount(payment.amountCandidates, row.amount)) {
     return reject('订单金额与充值档位不一致');
   }
 
@@ -212,7 +240,7 @@ export async function fulfillWaffoOrderCompleted(event: WebhookEvent): Promise<W
   const db = await getDb();
   const kv = await getKV();
 
-  const claimed = await claimWaffoTopUpProcessing({ id: row.id, paymentId, waffoOrderId: data.orderId });
+  const claimed = await claimWaffoTopUpProcessing({ id: row.id, paymentId, waffoOrderId: payment.orderId });
   if (!claimed) {
     const latest = await findWaffoTopUpSession(row.id);
     return latest?.status === 'credited' ? { outcome: 'duplicate' } : { outcome: 'in_progress' };
@@ -232,8 +260,7 @@ export async function fulfillWaffoOrderCompleted(event: WebhookEvent): Promise<W
       return { outcome: 'duplicate' };
     }
 
-    const userEmail = data.orderMetadata?.userEmail ?? data.buyerEmail;
-    await ensureUserRecord(kv, env.WALLET, row.userId, userEmail);
+    await ensureUserRecord(kv, env.WALLET, row.userId, payment.userEmail);
     const { data: walletData } = await addWalletBalance(env.WALLET, row.userId, row.amount);
     const newBalance = walletData.balance;
 
@@ -256,7 +283,7 @@ export async function fulfillWaffoOrderCompleted(event: WebhookEvent): Promise<W
     });
 
     // 邮件只是通知：失败不应让 webhook 报错（钱已入账，重投只会得到 duplicate）
-    await sendRechargeEmailIfConfigured(userEmail, row.amount, newBalance).catch((error) =>
+    await sendRechargeEmailIfConfigured(payment.userEmail, row.amount, newBalance).catch((error) =>
       console.error('Waffo 充值成功邮件发送失败:', error),
     );
 
@@ -268,4 +295,30 @@ export async function fulfillWaffoOrderCompleted(event: WebhookEvent): Promise<W
     );
     throw error;
   }
+}
+
+// 处理 `order.completed`：校验 → 原子 claim → 加余额 → 记流水 → 标记 credited → 发邮件。
+// 调用方需先完成验签，并确认 mode / storeId 与本环境一致。
+// 抛出的错误视为可重试（路由应返回 5xx 让 Waffo 重投）。
+export async function fulfillWaffoOrderCompleted(event: WebhookEvent): Promise<WaffoFulfillOutcome> {
+  const data = event.data;
+  const sessionId = data.orderMerchantExternalId;
+  if (!sessionId) {
+    return { outcome: 'ignored', reason: '订单没有 orderMerchantExternalId' };
+  }
+
+  const row = await findWaffoTopUpSession(sessionId);
+  if (!row) {
+    return { outcome: 'ignored', reason: '找不到对应的充值会话' };
+  }
+
+  return creditWaffoTopUpSession(row, {
+    amountCandidates: [data.listPrice?.subtotal, data.listPrice?.total, data.subtotal, data.total],
+    buyerIdentity: data.merchantProvidedBuyerIdentity,
+    currency: data.currency,
+    orderId: data.orderId,
+    paymentId: data.paymentId,
+    paymentStatus: data.paymentStatus,
+    userEmail: data.orderMetadata?.userEmail ?? data.buyerEmail ?? '',
+  });
 }

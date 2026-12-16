@@ -530,6 +530,7 @@ D1_ERROR: Network connection lost.
 - **没有 cancelUrl**：Waffo 结账不支持取消回跳，用户中途关页只会留下一条 `created` 记录，不会出现「支付已取消」提示。
 - **配置灰度**：`WAFFO_PRODUCT_IDS` 三档不全 / 密钥或环境缺失时，`GET /api/user` 不返回 `waffo`，前端自动只展示 Stripe。
 - **已知窗口（与 Stripe 流程相同）**：`addWalletBalance` 成功后、写 `recharge_logs` 前崩溃，会话标记 `failed` 后被重投会重复加余额。WalletDO 的 `/add` 目前没有幂等键，彻底消除需要在 WalletDO 增加按 `source_id` 去重。
+- **2026-12-16 生产漏配复盘与回跳主动查单兜底**：上线时只配置了 Waffo TEST 模式 Webhook，漏配生产模式（LIVE）Webhook，导致首笔线上 Alipay $10 充值未自动入账（人工补单后已将对应 `waffo_topup_sessions` 封口为 `credited`）。除补齐生产 Webhook 外，同步将入账逻辑收敛为共享的 `creditWaffoTopUpSession`，并在 `getWaffoTopUpSessionStatus` 中新增 Waffo GraphQL（`onetimeOrders` + `payments` 按 `orderMerchantExternalId` 查询）主动查单兜底（`waffo-reconcile.ts`），与 Webhook 共用 D1 原子 claim 与 `recharge_logs(source, source_id)` 去重，形成双保险。
 
 **测试方式**：入账逻辑的单测用 `node:sqlite` 的真实 SQLite 执行仓库里的 migration（`src/test/sqlite-d1.ts`），而不是 mock 调用，这样原子 claim、唯一索引、并发投递这些依赖真实 SQL 语义的行为才被如实验证。
 

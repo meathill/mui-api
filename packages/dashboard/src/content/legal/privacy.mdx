@@ -10,7 +10,7 @@ MuiRouter ("we", "us") operates `muirouter.com` and `api.muirouter.com`. This po
 
 - **Account:** email, name, and avatar (if via OAuth). Email sign-in uses one-time codes; we do not collect sign-in passwords. Legacy password hashes will be removed as part of the migration plan.
 - **Usage:** model ID, token counts, cost, latency, timestamps, API key prefix, IP and user-agent. Prompts and completions are forwarded to the upstream provider but not retained longer than needed for billing and abuse detection unless you opt into extended logging.
-- **Billing:** Stripe handles card data. We store top-up amount, currency, Stripe session/customer/payment intent IDs and resulting wallet balance.
+- **Billing:** Stripe and Waffo handle payment data. We store top-up amount, currency, processor session/customer/order/payment IDs and resulting wallet balance.
 - **Cookies:** session cookies for authentication and locale preference. No third-party ad cookies.
 
 ## 3. How We Use Data
@@ -22,7 +22,7 @@ MuiRouter ("we", "us") operates `muirouter.com` and `api.muirouter.com`. This po
 ## 4. Processors and Transfers
 
 - **Cloudflare** (edge, D1, KV, R2, Durable Objects) — infrastructure.
-- **Stripe** — payments.
+- **Stripe & Waffo** — payments.
 - **Upstream model providers** (OpenAI, Anthropic, Google, Moonshot, xAI, Xiaomi MiMo) — inference. Their handling of prompts is governed by their own policies.
 - Data may be processed in the United States or other regions where these processors operate.
 

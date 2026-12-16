@@ -7,12 +7,11 @@
 目标：Waffo Pancake 作为第二个充值渠道，与 Stripe 并存；先选金额再选支付方式，失败可换另一种。
 
 - [x] SDK 接入、`WAFFO_*` 配置、migration 0033、创建结账、webhook 入账、接口 `provider` 参数、两步 UI、8 语言文案
-- [x] 单测（dashboard 451 项）、typecheck、OpenNext build 通过；test 模式 API 真实调用通过
-- [ ] test 环境真实付款 + webhook 投递验证（确认税费口径：小计/含税总额）
-- [x] 生产配置：`WAFFO_PRIVATE_KEY`（生产 key）已写入线上 secret，`WAFFO_MERCHANT_ID` 与 `WAFFO_ENV=prod` 已写入 vars
-- [ ] 合并前：migration 0033 → 商品 publish 到生产 → 注册生产 webhook → 生产小额验证（清单见 DEPLOYMENT.md）
-- [ ] 更新 `terms.mdx` / `terms.zh.mdx` 中「Stripe 是唯一支付处理方」的表述
-- [ ] 验收后清理本节，并考虑给 WalletDO `/add` 加幂等键（见 DEV_NOTE）
+- [x] 单测、typecheck、OpenNext build 通过；test 模式 API 真实调用通过
+- [x] 生产配置：`WAFFO_PRIVATE_KEY`（生产 key）已写入线上 secret，`WAFFO_MERCHANT_ID`、`WAFFO_ENV=prod`、`WAFFO_PRODUCT_IDS` 已写入 vars，migration 0033 与商品 publish 已完成
+- [x] 生产 Webhook 与历史单封口（2026-12-16）：Waffo 后台生产模式（LIVE）已注册 `https://muirouter.com/api/waffo/webhook`（此前仅配了 TEST 模式导致首笔线上 Alipay $10 付款未触发入账，已封口会话 `c593a375-e344-4861-ba9f-6efab22ffb02` 防重入）
+- [x] 补齐 Waffo 回跳 GraphQL 主动查单兜底（`getWaffoTopUpSessionStatus` 与 Webhook 共用 `creditWaffoTopUpSession` + D1 原子 claim）及 `privacy.mdx` / `privacy.zh.mdx` / `terms.mdx` / `terms.zh.mdx` 更新
+- [ ] 待下一笔真实生产付款完成后确认自动落库 `recharge_logs(source='waffo_pancake')` 与邮件通知，验收后清理本节并考虑给 WalletDO `/add` 加幂等键（见 DEV_NOTE）
 
 ## 进行中：admin 用户管理操作优化（2026-12-09）
 

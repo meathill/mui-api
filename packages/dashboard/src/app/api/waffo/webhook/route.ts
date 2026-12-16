@@ -52,6 +52,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: '充值正在处理中，请稍后重试' }, { status: 503 });
     }
 
+    if (result.outcome === 'ignored' || result.outcome === 'rejected') {
+      console.warn('Waffo webhook 未入账:', {
+        eventId: event.eventId,
+        orderId: event.data.orderId,
+        outcome: result.outcome,
+        reason: result.reason,
+        sessionId: event.data.orderMerchantExternalId,
+      });
+    }
+
     return NextResponse.json({ received: true, outcome: result.outcome });
   } catch (error) {
     console.error('POST /api/waffo/webhook 错误:', error);

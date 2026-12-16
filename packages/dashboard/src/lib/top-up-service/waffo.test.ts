@@ -222,6 +222,47 @@ describe('createWaffoTopUpCheckout', () => {
 });
 
 describe('getWaffoTopUpSessionStatus', () => {
+  function mockGraphql(query: ReturnType<typeof vi.fn>) {
+    vi.mocked(getWaffoClient).mockReturnValue({ graphql: { query } } as never);
+  }
+
+  function createGraphqlPayload(
+    overrides: { order?: Record<string, unknown> | null; payment?: Record<string, unknown> | null } = {},
+  ) {
+    return {
+      data: {
+        onetimeOrders:
+          overrides.order === null
+            ? []
+            : [
+                {
+                  buyerEmail: 'buyer@example.com',
+                  currency: 'USD',
+                  id: 'ORD_1',
+                  metadata: JSON.stringify({ userEmail: 'user@example.com', userId: 'user-1' }),
+                  orderMerchantExternalId: 'sess-1',
+                  priceSnapshot: { currency: 'USD', subtotal: '20.00', total: '22.00' },
+                  status: 'completed',
+                  ...overrides.order,
+                },
+              ],
+        payments:
+          overrides.payment === null
+            ? []
+            : [
+                {
+                  id: 'PAY_1',
+                  orderId: 'ORD_1',
+                  orderMerchantExternalId: 'sess-1',
+                  snapshotAmountDetails: { currency: 'USD', listTotal: '22.00', subtotal: '20.00', total: '22.00' },
+                  status: 'succeeded',
+                  ...overrides.payment,
+                },
+              ],
+      },
+    };
+  }
+
   it.each([
     ['created', 'open'],
     ['processing', 'processing'],
@@ -245,6 +286,101 @@ describe('getWaffoTopUpSessionStatus', () => {
     await expect(getWaffoTopUpSessionStatus({ sessionId: 'sess-1', userId: 'user-2' })).rejects.toThrow(
       WAFFO_SESSION_FORBIDDEN_MESSAGE,
     );
+  });
+
+  it('Webhook 未到但 GraphQL 查到已完成付款：主动入账并返回 credited', async () => {
+    seedSession({ status: 'created' });
+    mockGraphql(vi.fn().mockResolvedValue(createGraphqlPayload()));
+
+    const result = await getWaffoTopUpSessionStatus({ sessionId: 'sess-1', userId: 'user-1' });
+
+    expect(result).toMatchObject({
+      amount: 20,
+      balanceAfter: 25,
+      paymentStatus: 'paid',
+      sessionId: 'sess-1',
+      status: 'credited',
+    });
+    expect(addWalletBalance).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'user-1', 20);
+    expect(rechargeRows()).toMatchObject([
+      {
+        amount: 20,
+        balance_after: 25,
+        note: 'Waffo Pancake 自动充值',
+        source: 'waffo_pancake',
+        source_id: 'PAY_1',
+        user_id: 'user-1',
+      },
+    ]);
+    expect(sendRechargeEmailIfConfigured).toHaveBeenCalledWith('user@example.com', 20, 25);
+  });
+
+  it('回跳主动查单与 Webhook 并发执行：仅入账一次', async () => {
+    seedSession({ status: 'created' });
+    mockGraphql(vi.fn().mockResolvedValue(createGraphqlPayload()));
+
+    const [statusResult, webhookResult] = await Promise.all([
+      getWaffoTopUpSessionStatus({ sessionId: 'sess-1', userId: 'user-1' }),
+      fulfillWaffoOrderCompleted(createEvent()),
+    ]);
+
+    expect(['credited', 'open', 'processing']).toContain(statusResult.status);
+    expect(['credited', 'in_progress', 'duplicate']).toContain(webhookResult.outcome);
+    expect(addWalletBalance).toHaveBeenCalledOnce();
+    expect(rechargeRows()).toHaveLength(1);
+    expect(state.balance).toBe(25);
+  });
+
+  it('GraphQL 返回未支付或空订单：保持 open，不加余额', async () => {
+    seedSession({ status: 'created' });
+    mockGraphql(vi.fn().mockResolvedValue(createGraphqlPayload({ order: { status: 'awaiting_payment' } })));
+
+    const result = await getWaffoTopUpSessionStatus({ sessionId: 'sess-1', userId: 'user-1' });
+
+    expect(result).toMatchObject({ sessionId: 'sess-1', status: 'open' });
+    expect(addWalletBalance).not.toHaveBeenCalled();
+    expect(rechargeRows()).toHaveLength(0);
+  });
+
+  it.each([
+    ['买家身份不一致', { order: { metadata: JSON.stringify({ userId: 'user-2' }) } }],
+    [
+      '币种不一致',
+      { order: { currency: 'EUR' }, payment: { snapshotAmountDetails: { currency: 'EUR', total: '20.00' } } },
+    ],
+    [
+      '金额与档位不一致',
+      {
+        order: { priceSnapshot: { currency: 'USD', subtotal: '5.00', total: '5.00' } },
+        payment: { snapshotAmountDetails: { currency: 'USD', listTotal: '5.00', subtotal: '5.00', total: '5.00' } },
+      },
+    ],
+  ])('GraphQL 校验不通过（%s）：拒绝入账并标 failed', async (_name, payloadOverrides) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    seedSession({ status: 'created' });
+    mockGraphql(vi.fn().mockResolvedValue(createGraphqlPayload(payloadOverrides)));
+
+    const result = await getWaffoTopUpSessionStatus({ sessionId: 'sess-1', userId: 'user-1' });
+
+    expect(result).toMatchObject({ sessionId: 'sess-1', status: 'failed' });
+    expect(addWalletBalance).not.toHaveBeenCalled();
+    expect(rechargeRows()).toHaveLength(0);
+    expect(getSession()?.last_error).toBeTruthy();
+  });
+
+  it('GraphQL 请求抛错或返回 errors：降级返回本地状态且记录告警', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    seedSession({ status: 'created' });
+    mockGraphql(vi.fn().mockRejectedValue(new Error('network timeout')));
+
+    const first = await getWaffoTopUpSessionStatus({ sessionId: 'sess-1', userId: 'user-1' });
+    expect(first).toMatchObject({ sessionId: 'sess-1', status: 'open' });
+    expect(warnSpy).toHaveBeenCalledOnce();
+
+    mockGraphql(vi.fn().mockResolvedValue({ data: null, errors: [{ message: 'rate limited' }] }));
+    const second = await getWaffoTopUpSessionStatus({ sessionId: 'sess-1', userId: 'user-1' });
+    expect(second).toMatchObject({ sessionId: 'sess-1', status: 'open' });
+    expect(warnSpy).toHaveBeenCalledTimes(2);
   });
 });
 

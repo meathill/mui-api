@@ -139,11 +139,20 @@ describe('POST /api/waffo/webhook', () => {
   });
 
   it.each(['duplicate', 'ignored', 'rejected'])('入账结果 %s 也返回 200，避免无意义重试', async (outcome) => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     fulfillMock.mockResolvedValue({ outcome, reason: 'x' });
 
     const response = await POST(request(eventBody()));
 
     expect(response.status).toBe(200);
+    if (outcome === 'ignored' || outcome === 'rejected') {
+      expect(warnSpy).toHaveBeenCalledWith(
+        'Waffo webhook 未入账:',
+        expect.objectContaining({ outcome, reason: 'x', sessionId: 'sess-1' }),
+      );
+    } else {
+      expect(warnSpy).not.toHaveBeenCalled();
+    }
   });
 
   it('会话正在被处理：返回 503 让 Waffo 稍后重投', async () => {
