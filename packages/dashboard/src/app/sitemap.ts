@@ -103,7 +103,6 @@ export function buildSitemapEntries(blogPosts: Awaited<ReturnType<typeof getPubl
       priority: 0.7,
       lastModified: NEW_SEO_PAGES_PUBLISHED_AT,
     },
-    { path: '/register', changeFrequency: 'monthly', priority: 0.6, lastModified: STATIC_PAGES_UPDATED_AT },
     // 法律与联系页文案只有 en/zh 两套（其余语言 canonical 指向英文版），只收录这两种语言。
     {
       path: '/terms',
@@ -133,7 +132,7 @@ export function buildSitemapEntries(blogPosts: Awaited<ReturnType<typeof getPubl
       lastModified: LEGAL_PAGES_METADATA_UPDATED_AT,
       translations: BILINGUAL_CONTENT_LOCALES,
     },
-    // /login 不在 sitemap：layout 已设 robots: noindex，与 sitemap 收录冲突会让 GSC 报错。
+    // /login 与 /register 不在 sitemap：layout 已设 robots: noindex，与 sitemap 收录冲突会让 GSC / Bing 报错。
   ];
   const entries: MetadataRoute.Sitemap = [];
 

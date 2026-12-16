@@ -12,3 +12,4 @@ export const GLOBAL_CONFIG_KEY = 'config:global';
 export const GLOBAL_SPENDING_PREFIX = 'stats:';
 export const USER_SPENDING_PREFIX = 'spending:user:';
 export const MODELS_CATALOG_KEY = 'models:catalog';
+export const INDEXNOW_KNOWN_BLOG_URLS_KEY = 'indexnow:known-blog-urls';

@@ -1,6 +1,8 @@
+import { INDEXNOW_KNOWN_BLOG_URLS_KEY } from '@muirouter/shared-db/kv-keys';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { unstable_cache } from 'next/cache';
 import { defaultLocale, type Locale, locales } from '@/i18n/config';
+import { buildBlogUrlsFromDocuments, diffNewIndexNowUrls, SITE_URL, submitIndexNowUrls } from '@/lib/indexnow';
 import { BLOG_CONTENT_TAG, PUBLIC_CONTENT_REVALIDATE_SECONDS } from '@/lib/public-cache';
 import { isBuildTime, listPublishedCmsBlogDocuments, type CmsBlogDocument } from './cms-blog-client';
 
@@ -88,6 +90,104 @@ const PUBLIC_CONTENT_CACHE_OPTIONS = {
   tags: [BLOG_CONTENT_TAG],
 };
 
+export type IndexNowKvStore = {
+  get: <T = unknown>(key: string, type: 'json') => Promise<T | null>;
+  put: (key: string, value: string) => Promise<void>;
+};
+
+export type BlogIndexNowSyncResult = {
+  action: 'noop' | 'seeded' | 'submitted' | 'failed';
+  urls: string[];
+};
+
+/**
+ * 对比 KV 中已记录的博客 URL 基线，把新增的博客语言 URL 提交给 IndexNow。
+ * - 首次运行（KV 无基线）：仅记录当前基线，不批量提交历史文章；
+ * - 有新增 URL：仅提交新增部分，成功后再写回 KV；失败仅 warn 并保留旧基线以便下次重试。
+ */
+export async function syncNewBlogUrlsToIndexNow(
+  documents: ReadonlyArray<{ slug: string; locale: string }>,
+  options: {
+    kv: IndexNowKvStore;
+    fetchImpl?: typeof fetch;
+    warn?: (message: string) => void;
+  },
+): Promise<BlogIndexNowSyncResult> {
+  const warn = options.warn ?? console.warn;
+  const currentUrls = buildBlogUrlsFromDocuments(documents);
+  if (currentUrls.length === 0) {
+    return { action: 'noop', urls: [] };
+  }
+
+  let rawKnown: unknown;
+  try {
+    rawKnown = await options.kv.get<string[]>(INDEXNOW_KNOWN_BLOG_URLS_KEY, 'json');
+  } catch (error) {
+    warn(`[indexnow] 读取博客 URL 基线失败: ${error instanceof Error ? error.message : String(error)}`);
+    return { action: 'failed', urls: [] };
+  }
+
+  if (!Array.isArray(rawKnown)) {
+    try {
+      await options.kv.put(INDEXNOW_KNOWN_BLOG_URLS_KEY, JSON.stringify(currentUrls));
+      return { action: 'seeded', urls: currentUrls };
+    } catch (error) {
+      warn(`[indexnow] 写入博客 URL 初始基线失败: ${error instanceof Error ? error.message : String(error)}`);
+      return { action: 'failed', urls: [] };
+    }
+  }
+
+  const knownUrls = rawKnown.filter((item): item is string => typeof item === 'string');
+  const newUrls = diffNewIndexNowUrls(currentUrls, knownUrls);
+  if (newUrls.length === 0) {
+    if (knownUrls.length !== currentUrls.length) {
+      try {
+        await options.kv.put(INDEXNOW_KNOWN_BLOG_URLS_KEY, JSON.stringify(currentUrls));
+      } catch (error) {
+        warn(`[indexnow] 更新博客 URL 快照失败: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    return { action: 'noop', urls: [] };
+  }
+
+  const result = await submitIndexNowUrls(newUrls, {
+    fetchImpl: options.fetchImpl,
+    warn,
+  });
+  if (!result.ok) {
+    return { action: 'failed', urls: newUrls };
+  }
+
+  try {
+    await options.kv.put(INDEXNOW_KNOWN_BLOG_URLS_KEY, JSON.stringify(currentUrls));
+  } catch (error) {
+    warn(`[indexnow] 推送成功但更新博客 URL 基线失败: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  return { action: 'submitted', urls: newUrls };
+}
+
+async function scheduleBlogIndexNowSync(documents: readonly CmsBlogDocument[]): Promise<void> {
+  if (isBuildTime() || process.env.NODE_ENV !== 'production' || documents.length === 0) {
+    return;
+  }
+
+  try {
+    const { env, ctx } = await getCloudflareContext({ async: true });
+    if (env.NEXT_PUBLIC_SITE_URL !== SITE_URL || !env.KV) {
+      return;
+    }
+
+    ctx.waitUntil(
+      syncNewBlogUrlsToIndexNow(documents, { kv: env.KV }).catch((error) => {
+        console.warn('[indexnow] 同步新增博客 URL 失败:', error);
+      }),
+    );
+  } catch {
+    // 非 Cloudflare Worker 运行时（如本地 Node 或单测环境）忽略
+  }
+}
+
 async function loadCmsBlogDocuments(): Promise<CmsBlogDocument[]> {
   const documents = await listPublishedCmsBlogDocuments();
   // 运行期 CMS 返回空多半是故障：抛错让 unstable_cache 保留旧值，也避免把空结果缓存一整天。
@@ -95,6 +195,7 @@ async function loadCmsBlogDocuments(): Promise<CmsBlogDocument[]> {
   if (documents.length === 0 && !isBuildTime()) {
     throw new Error('muicv CMS 返回空文章列表，疑似故障，拒绝缓存空结果');
   }
+  await scheduleBlogIndexNowSync(documents);
   return documents;
 }
 

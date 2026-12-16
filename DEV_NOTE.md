@@ -32,6 +32,7 @@
 - `config:global` — 全局配置（每日/每月花费上限、服务暂停标志）
 - `stats:daily:{date}` / `stats:monthly:{month}` — 全局花费统计（带 TTL）
 - `spending:user:{userId}:{month}` — 用户月度花费（TTL 35 天）
+- `indexnow:known-blog-urls` — 已通过 IndexNow 同步的博客文章 URL 基线快照（`packages/dashboard/src/lib/blog.ts` 在刷新 CMS 缓存时增量对比并仅推送新增 URL）
 
 ### 钱包账本迁移到 Durable Object（WalletDO）
 
@@ -333,6 +334,7 @@ D1_ERROR: Network connection lost.
 
 **发文流程与缓存刷新机制（无需修改业务代码）**：
 
+- **新模型发布文章清单**：先发 muicv CMS（或 MCP `upsert_article`，`site=muirouter`）填齐 `summary` / `seoTitle` / `seoDescription` / `sources` 并置为 `published` → 跑 `pnpm --dir packages/dashboard run check:cms-seo` 校验 meta 长度 → 刷新缓存（升 `BLOG_CACHE_VERSION` 后访问 `/sitemap.xml` 自动增量推送新增语言 URL，或手动执行 `pnpm --dir packages/dashboard run submit:indexnow -- --slug <slug>`）→ 确认 IndexNow 已推送成功。
 - 在 muicv CMS 后台（或 MCP `upsert_article`，`site=muirouter`）新建文档、填齐 summary / seoTitle / seoDescription / sources，置为 published；新增文章/语言本身不需要修改仓库代码。
 - 博文列表走 24h `unstable_cache`，若需立刻同步最新文章上线，提供三种无需修改 TypeScript 代码的刷新方式：
   1. **方案 A（无需重新构建，线上秒级生效）**：在 Cloudflare Dashboard（Worker Settings -> Variables）中修改环境变量 `BLOG_CACHE_VERSION`（例如修改为新版本或当天日期），保存并部署后 Worker 运行时通过 `getCloudflareContext().env` 动态读取，缓存键立即失效回源 CMS。
@@ -430,7 +432,13 @@ D1_ERROR: Network connection lost.
 
 **顺手修复的 CI bug**：`.github/workflows/ci.yml` 的 `dashboard-e2e` job 一直用 `pnpm --filter dashboard`，但 `packages/dashboard/package.json` 的真实包名是 `mui-api-dashboard`——这个过滤器自建库以来从未匹配到任何包，`pnpm --filter dashboard ...` 会静默跳过并以 exit code 0 退出，导致 `dashboard-e2e` job 从未真正执行过 `packages/dashboard/e2e/` 下的任何用例（包括早就存在的 `seo.test.ts`/`auth.test.ts`/`dashboard.test.ts`/`marketing.test.ts`），但 CI 一直显示绿色。已改为 `pnpm --filter mui-api-dashboard`。**这个修复本身会让该 job 从"从未真正跑过"变成"第一次真正执行"，如果既有用例里有跟这次改动无关的失败，会在这次改动之后第一次暴露出来**，需要单独排查，不代表是这次改动引入的回归。
 
-**测试与执行环境约束**：`packages/dashboard/scripts/indexnow.ts` 是零 `@/` 别名依赖的纯函数模块（`SITE_URL` 直接硬编码，不 import `src/lib/seo.ts`，与 `robots.ts` 硬编码 sitemap URL 是同样的取舍），既能被 `submit-indexnow.ts` 用纯 node 执行，也能被 vitest 直接 import 测试；`vitest.config.ts` 的 `test.include` 因此扩展为同时覆盖 `src/**/*.test.ts` 和 `scripts/**/*.test.ts`。
+**测试与执行环境约束**：`packages/dashboard/scripts/indexnow.ts` 现改为纯转发 `../src/lib/indexnow.ts`（零 `@/` 别名与外部包依赖，`SITE_URL` 直接硬编码，与 `robots.ts` 硬编码 sitemap URL 是同样的取舍），既能被 `submit-indexnow.ts` 用纯 node 执行，也能被 Next.js Worker 运行时和 vitest 直接 import；`vitest.config.ts` 的 `test.include` 因此扩展为同时覆盖 `src/**/*.test.ts` 和 `scripts/**/*.test.ts`。
+
+**发布链路自动化与 NOINDEX 修复（issue #31，2026-12-16）**：
+
+- **发布/刷新自动增量推送**：将 IndexNow 核心逻辑抽至 `packages/dashboard/src/lib/indexnow.ts`（优先 `api.indexnow.org/indexnow`，非 200/202 或网络异常时自动回退 `yandex.com/indexnow`，失败仅 `console.warn` 不阻断页面渲染）。`loadCmsBlogDocuments()` 在非构建期的生产环境中通过 `ctx.waitUntil()` 异步执行 `syncNewBlogUrlsToIndexNow()`，对比 KV `indexnow:known-blog-urls` 基线，首次只建基线，后续仅推送新增的文章语言 URL，推送成功才更新 KV。
+- **单篇精准补推 CLI**：`submit-indexnow.ts` 新增 `--slug <slug>`（支持多次或逗号分隔）与 `--locales <l1,l2,...>` 参数，可在 CMS 发布后不等待全站 sitemap 即刻定向推送单篇文章的 8 语言 URL。
+- **清理 sitemap 中的 noindex 页面**：`register/layout.tsx` 已设 `noindex: true`，但 `sitemap.ts` 仍残留 `/register` 条目，导致 Bing 持续报 NOINDEX 警告；已从 `sitemap.ts` 移除 `/register`（保留 `login` 与 `register` 页面的 `noindex: true`）。
 
 ### SEO 对比/alternative 内容页（issue #7）
 

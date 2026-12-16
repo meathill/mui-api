@@ -96,11 +96,11 @@ WHERE id IN ('<model-id>', '<model-alias>');
   - `seoTitle`：**不含品牌后缀**（页面 `title.template` 会自动追加 ` | MuiRouter`），且「seoTitle + ` | MuiRouter`」的显示宽度 **≤65**（CJK 按 2 计，即中文标题 ≤26 个汉字、英文 ≤53 字符）。长标题的压法：先取冒号/破折号前的主标题，仍超宽再从尾部按分句丢片段，别停在半个动词/介词上。
   - `seoDescription`：**120–160 字符**（Bing 把 <120 判为过短；CJK 也按字符数算）。`summary` 是给读者看的 80~150 字摘要，两者用途不同、都要填。
 
-发布后站点侧 24h 内自然生效（`unstable_cache` 天级，无 webhook）；急发就手动跑：
+**新模型发布文章清单**：先发 CMS → 升 `BLOG_CACHE_VERSION` 或等待 24h 缓存刷新自动增量推送新增语言 URL 至 IndexNow（`loadCmsBlogDocuments` 通过 KV `indexnow:known-blog-urls` 增量比对并在 `waitUntil` 异步提交，失败只 warn）；急发可直接定向补推并确认成功：
 
 ```bash
-pnpm --dir packages/dashboard run submit:indexnow -- --dry-run   # 预览
-pnpm --dir packages/dashboard run submit:indexnow                # 实际提交
+pnpm --dir packages/dashboard run submit:indexnow -- --dry-run --slug <slug>   # 预览 8 语言 URL
+pnpm --dir packages/dashboard run submit:indexnow -- --slug <slug>             # 单篇定向提交（全站补推可省略 --slug）
 ```
 
 ---

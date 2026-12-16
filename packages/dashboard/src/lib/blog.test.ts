@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CmsBlogDocument } from './cms-blog-client';
-import { getBlogCacheVersion, getDocumentLocales, pickDocumentForLocale, toLocalizedBlogPost } from './blog';
+import {
+  getBlogCacheVersion,
+  getDocumentLocales,
+  type IndexNowKvStore,
+  pickDocumentForLocale,
+  syncNewBlogUrlsToIndexNow,
+  toLocalizedBlogPost,
+} from './blog';
 
 function makeDocument(overrides: Partial<CmsBlogDocument> = {}): CmsBlogDocument {
   return {
@@ -105,6 +112,125 @@ describe('blog metadata helpers', () => {
       } finally {
         (process.env as Record<string, string | undefined>).BLOG_CACHE_VERSION = originalBlog;
       }
+    });
+  });
+
+  describe('syncNewBlogUrlsToIndexNow', () => {
+    function createMemoryKv(initial?: Record<string, string>): {
+      kv: IndexNowKvStore;
+      store: Map<string, string>;
+    } {
+      const store = new Map<string, string>(Object.entries(initial ?? {}));
+      return {
+        store,
+        kv: {
+          async get<T = unknown>(key: string) {
+            const raw = store.get(key);
+            return raw === undefined ? null : (JSON.parse(raw) as T);
+          },
+          async put(key: string, value: string) {
+            store.set(key, value);
+          },
+        },
+      };
+    }
+
+    it('首次无 KV 基线时仅初始化基线，不批量推送历史文章', async () => {
+      const { kv, store } = createMemoryKv();
+      const fetchMock = vi.fn<typeof fetch>();
+      const docs = [
+        { slug: 'post-1', locale: 'en' },
+        { slug: 'post-1', locale: 'zh' },
+      ];
+
+      const result = await syncNewBlogUrlsToIndexNow(docs, { kv, fetchImpl: fetchMock });
+
+      expect(result).toEqual({
+        action: 'seeded',
+        urls: ['https://muirouter.com/blog/post-1', 'https://muirouter.com/zh/blog/post-1'],
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(JSON.parse(store.get('indexnow:known-blog-urls') ?? '[]')).toEqual(result.urls);
+    });
+
+    it('无新增 URL 时返回 noop；文章下线时同步更新基线快照', async () => {
+      const { kv, store } = createMemoryKv({
+        'indexnow:known-blog-urls': JSON.stringify([
+          'https://muirouter.com/blog/post-1',
+          'https://muirouter.com/zh/blog/post-1',
+        ]),
+      });
+      const fetchMock = vi.fn<typeof fetch>();
+
+      const result = await syncNewBlogUrlsToIndexNow([{ slug: 'post-1', locale: 'en' }], {
+        kv,
+        fetchImpl: fetchMock,
+      });
+
+      expect(result).toEqual({ action: 'noop', urls: [] });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(JSON.parse(store.get('indexnow:known-blog-urls') ?? '[]')).toEqual(['https://muirouter.com/blog/post-1']);
+    });
+
+    it('检测到新增文章时只提交新增语言 URL 并更新 KV 基线', async () => {
+      const { kv, store } = createMemoryKv({
+        'indexnow:known-blog-urls': JSON.stringify(['https://muirouter.com/blog/post-1']),
+      });
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 200 }));
+      const newLocales = ['en', 'zh', 'fr', 'es', 'pt', 'de', 'th', 'ja'] as const;
+      const docs = [{ slug: 'post-1', locale: 'en' }, ...newLocales.map((locale) => ({ slug: 'new-model', locale }))];
+
+      const result = await syncNewBlogUrlsToIndexNow(docs, { kv, fetchImpl: fetchMock });
+
+      expect(result.action).toBe('submitted');
+      expect(result.urls).toHaveLength(8);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const sentBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as { urlList: string[] };
+      expect(sentBody.urlList).toHaveLength(8);
+      expect(sentBody.urlList).not.toContain('https://muirouter.com/blog/post-1');
+      expect(JSON.parse(store.get('indexnow:known-blog-urls') ?? '[]')).toHaveLength(9);
+    });
+
+    it('IndexNow 提交全部失败时 warn、不抛错且不更新 KV 以便下次重试', async () => {
+      const initial = JSON.stringify(['https://muirouter.com/blog/post-1']);
+      const { kv, store } = createMemoryKv({ 'indexnow:known-blog-urls': initial });
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response('fail', { status: 500 }));
+      const warnMock = vi.fn();
+
+      const result = await syncNewBlogUrlsToIndexNow(
+        [
+          { slug: 'post-1', locale: 'en' },
+          { slug: 'post-2', locale: 'zh' },
+        ],
+        { kv, fetchImpl: fetchMock, warn: warnMock },
+      );
+
+      expect(result).toEqual({
+        action: 'failed',
+        urls: ['https://muirouter.com/zh/blog/post-2'],
+      });
+      expect(warnMock).toHaveBeenCalledTimes(1);
+      expect(store.get('indexnow:known-blog-urls')).toBe(initial);
+    });
+
+    it('KV 读写异常时仅 warn 且不抛错', async () => {
+      const warnMock = vi.fn();
+      const brokenKv: IndexNowKvStore = {
+        async get() {
+          throw new Error('kv down');
+        },
+        async put() {
+          throw new Error('kv down');
+        },
+      };
+
+      const result = await syncNewBlogUrlsToIndexNow([{ slug: 'post-1', locale: 'en' }], {
+        kv: brokenKv,
+        warn: warnMock,
+      });
+
+      expect(result).toEqual({ action: 'failed', urls: [] });
+      expect(warnMock).toHaveBeenCalledTimes(1);
     });
   });
 });

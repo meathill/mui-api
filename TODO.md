@@ -53,7 +53,7 @@
 
 ### 脚本
 
-- `scripts/submit-indexnow.ts` 的 CLI 编排函数（`parseArgs`/`fetchSitemapText`/`collectUrlList`/`submitToIndexNow`/`main`）无测试，且均未 `export`，要测需要先重构成可导出（纯函数部分 `scripts/indexnow.ts` 已有覆盖）
+- 暂无待补缺口（`scripts/submit-indexnow.ts` 已于 2026-12-16 导出核心函数并补齐 `scripts/submit-indexnow.test.ts`）。
 
 ## 已知的次要缺口（2026-07-18 顺手发现，非阻塞）
 

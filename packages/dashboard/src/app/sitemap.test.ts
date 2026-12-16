@@ -70,12 +70,14 @@ describe('sitemap', () => {
     }
   });
 
-  it('保留既有页面并排除 noindex 的 /login', () => {
+  it('保留既有页面并排除 noindex 的 /login 与 /register', () => {
     expect(urls).toContain('https://muirouter.com/');
     expect(urls).toContain('https://muirouter.com/pricing');
     expect(urls).toContain('https://muirouter.com/mcp');
     expect(urls).toContain('https://muirouter.com/blog/codex-context-drift');
     expect(urls).not.toContain('https://muirouter.com/login');
+    expect(urls).not.toContain('https://muirouter.com/register');
+    expect(urls).not.toContain('https://muirouter.com/zh/register');
   });
 
   it('新路由条目带全语言 + x-default hreflang alternates', () => {
