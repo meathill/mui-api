@@ -136,8 +136,12 @@ export default async function LocaleLayout({
           <ToastProvider position="bottom-right">{children}</ToastProvider>
         </NextIntlClientProvider>
       </body>
-      <DeferredGoogleAnalytics gaId="G-JLM9L0BTTV" />
-      <DeferredClarity clarityId="zdtar6qu9k" />
+      {process.env.NODE_ENV === 'production' && (
+        <>
+          <DeferredGoogleAnalytics gaId="G-JLM9L0BTTV" />
+          <DeferredClarity clarityId="zdtar6qu9k" />
+        </>
+      )}
     </html>
   );
 }

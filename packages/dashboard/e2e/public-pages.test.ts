@@ -47,6 +47,29 @@ test.describe('公共内容页', () => {
     expect(response?.status()).toBe(404);
   });
 
+  test('本地 localhost 环境不加载 GA4 与 Clarity，也不向外发送统计请求', async ({ page }) => {
+    const analyticsRequests: string[] = [];
+    page.on('request', (request) => {
+      const url = request.url();
+      if (url.includes('google-analytics.com') || url.includes('googletagmanager.com') || url.includes('clarity.ms')) {
+        analyticsRequests.push(url);
+      }
+    });
+
+    for (const targetPath of ['/', '/register']) {
+      const response = await page.goto(targetPath);
+      expect(response?.status()).toBe(200);
+      await page.waitForLoadState('load');
+      // 留出一个事件循环窗口，确认延迟挂载不会触发分析脚本注入
+      await page.waitForTimeout(300);
+
+      expect(await page.locator('script[src*="googletagmanager.com"]').count()).toBe(0);
+      expect(await page.locator('script#ms-clarity').count()).toBe(0);
+    }
+
+    expect(analyticsRequests).toEqual([]);
+  });
+
   // 500 事故是全语言的，抽查几个非默认 locale 确认前缀路由也正常
   for (const locale of ['zh', 'ja', 'de'] as const) {
     test(`${locale} 的 blog 与 pricing 都能渲染出内容`, async ({ page }) => {
