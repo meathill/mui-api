@@ -96,7 +96,8 @@ export async function handleSettleReservation(
       return { reservation, data, metadata };
     }
     const settledAmount = Math.min(amount!, reservation.amount);
-    data.balance = Math.max(0, data.balance - settledAmount);
+    // 允许扣成负数，避免预占期间其它扣款耗尽余额后结算费用被吞掉
+    data.balance -= settledAmount;
     reservation.status = 'settled';
     reservation.settledAmount = settledAmount;
     await ctx.storage.put({ [DATA_KEY]: data, [key]: reservation });

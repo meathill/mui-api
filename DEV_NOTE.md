@@ -48,6 +48,8 @@
 
 **2026-07-21 充值"未到账"事故与镜像单一写者的硬化**：用户 Stripe 充值 $20 已正确写入 WalletDO 权威账本，但用户与后台看到的余额没变。根因是 `ConcurrencyLimiterDO.syncConcurrencyMirror` 旁路对 `user:{userId}` 做 KV 读-改-写整条覆盖（只想改 `concurrency`，却把并发期间已变化的 `balance` 用旧值写回）——lease 过期 alarm 恰在充值后触发，把镜像覆盖回充值前余额，且此后用户无任何钱包变动，脏值无人纠正。两点修复：① 并发数镜像统一走 WalletDO `/set-concurrency`，限流器不再直接触碰 KV，"WalletDO 是该键唯一写者"从注释约定升级为结构保证；② WalletDO 镜像写改为 single-flight（每轮 put 前重新快照 storage），并发变更的镜像写不再乱序。另配套 `/sync-mirror` + `POST /admin/sync-wallet-mirror` 运维端点，可把脏镜像强制刷回权威账本。**教训：声明"唯一写者"的键，要用结构（收敛写入口）而不是注释去保证；任何"只改一个字段"的 KV 读-改-写都是整条记录的覆盖写。**
 
+**2026-12-17 允许扣成负数**：移除 `WalletDO` `/deduct` 与 `/settle-reservation` 的 `Math.max(0, ...)` 下限截断。原因：鉴权预检读取 KV 镜像存在最终一致性延迟，连续或并发尾部请求可能在余额耗尽前被放行；若截断在 0 会导致实际已产生的费用静默丢失。允许负余额后，欠费如实落账并在下次充值时自动抵扣。
+
 **本地开发限制**：`packages/dashboard`（Next.js / OpenNext，`next dev`）和 `packages/app`（`@cloudflare/vite-plugin`，`vite dev`）是两个独立的本地 dev 进程，不共享跨 Worker 的 service/DO 绑定发现机制。本地同时跑两个 dev server 时，dashboard 侧调用 `env.WALLET`（跨 Worker 绑定到 `mui-api`）会收到 "Service Unavailable"——这是本地工具链的已知限制，不是代码 bug；两个 Worker 都部署到 Cloudflare 后，跨 Worker DO 绑定按标准机制工作。本地要完整验证 dashboard 侧钱包写路径，需要用单个 `wrangler dev` 进程加载两份 config（未配置），或直接在预发环境验证。
 
 ### D1 Read Replication（Sessions API）
@@ -113,6 +115,7 @@ D1_ERROR: Network connection lost.
 - **非法请求兜底：`GROK_NO_USAGE_BASE_COST`**（9588936）。grok / grok-image 响应异常缺失 usage 时按 $0.01 兜底计费（新增 `processFixedCost`，受 markupRate 与 userRateMultiplier 影响，允许 freeQuota 抵扣，0 token 也记日志），避免恶意/畸形请求白嫖且不留审计痕迹。
 - **视频按提交计费**：见「Grok 异步视频生成」一节的口径变更。
 - **管理侧配套**（d5fcca1）：支持负数冲正（修错账）、用户详情页余额调整、按天统计对齐 UTC——统计口径一律以 UTC 日切，勿混用本地时区。
+- **统计尾部实时补拼**（2026-12-17）：`usage_stats` 仅保存 cron 聚合后的已闭合周期（`daily` 在次日 UTC 00:15 才生成），`/api/admin/statistics` 命中 `usage_stats` 时以最大 `periodEnd` 为水位线，从 `usage_logs` 实时补查 `[maxPeriodEnd, endDate]` 并合并（`merge-stats.ts`），使「近 7 天」等区间无需额外高频 cron 也能实时看到当天/当前小时数据。
 
 ### 模型白名单免费额度
 
@@ -236,6 +239,8 @@ D1_ERROR: Network connection lost.
 **决策**：不复用 `GatewayService.proxyNative()`（该类的代付凭证注入是为 Anthropic 的 unified/byok 双模式 allow-list 设计的），而是在 `provider-dispatch.ts` 新增独立的 `callGrokEndpoint()`，chat 和 images 两个端点共用同一个函数（镜像 `callOpenAIEndpoint` 的"共享 path 参数"写法）。网关路径保留 `/v1` 前缀（`.../grok/v1/chat/completions`），与 `openAIGatewayBase()` 的路径约定（不带 `/v1`）不同，已用官方文档核实。
 
 **凭证**：xAI key 以 Stored Keys 形式配置在 CF AI Gateway 后台（`api-router` 网关的 `grok` provider），本服务不持有真实 xAI key，`callGrokEndpoint()` 只带 `cf-aig-authorization` 网关凭证、不注入 `Authorization`——与 `proxyNative()` 里 openai/google-ai-studio（非 `UNIFIED_BILLING_PROVIDERS` allow-list 内的 provider）的凭证模式一致。[CF 官方文档](https://developers.cloudflare.com/ai-gateway/usage/providers/grok/)展示的调用示例是调用方自带 `Authorization: Bearer {xai_api_token}`、未提及 Stored Keys，但 Stored Keys 是 AI Gateway 的通用能力，本项目网关后台已配置生效，故沿用零凭证注入的写法而非 BYOK。
+
+**推理 Token 计费差异（2026-12-17）**：与 OpenAI / Moonshot（`reasoning_tokens` 是 `completion_tokens` 子集）不同，xAI Grok Chat Completions API 返回的 `completion_tokens` **不包含** `completion_tokens_details.reasoning_tokens`（`total_tokens = prompt_tokens + completion_tokens + reasoning_tokens`），且按两者之和收取输出费用。`extractOpenAIUsage()` 通过 `includeSeparateReasoningTokens` 仅对 `grok` 在 `total_tokens` 校验通过时累加 `reasoning_tokens`，避免普通 OpenAI 兼容模型重复计费或未来上游改口径时多算。
 
 **图片计费换算**：xAI 图片响应会返回 `usage.cost_in_usd_ticks`，换算率是 `1 USD = 10^10 ticks`。两个图片模型统一配置为 `inputPrice=0`、`outputPrice=1`（即 `$1/1M` 内部 tokens），`extractGrokImageUsage()` 用 `ticks / 10,000` 得到内部 output token，再复用现有 markup、免费额度、钱包与 usage log 链路。若上游异常缺少 ticks，则按共享的官方价格配置、参考图数量、输出数量和分辨率算美元成本，再乘 `1,000,000` 得到内部 token；不要重新引入按张计费 schema。
 

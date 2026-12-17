@@ -87,7 +87,7 @@ export function extractUsage(
     case 'workers-ai':
       return extractWorkersAiUsage(data);
     case 'grok':
-      return extractOpenAIUsage(data);
+      return extractOpenAIUsage(data, { includeSeparateReasoningTokens: true });
     case 'grok-image':
       return extractGrokImageUsage(data, grokImageContext);
     default:
@@ -99,7 +99,10 @@ export function extractUsage(
   }
 }
 
-export function extractOpenAIUsage(data: Record<string, unknown>): UsageResult | null {
+export function extractOpenAIUsage(
+  data: Record<string, unknown>,
+  options?: { includeSeparateReasoningTokens?: boolean },
+): UsageResult | null {
   // Responses API 流式：仅终态事件（response.completed/incomplete/failed）把完整 response 对象
   // 嵌在 data.response 下、其中带 usage；非终态事件（created/in_progress/output_text.delta 等）
   // 要么没有 response 字段，要么 response.usage 缺失/为 null。chat.completion(.chunk) 从不带
@@ -128,11 +131,23 @@ export function extractOpenAIUsage(data: Record<string, unknown>): UsageResult |
   const cachedInputTokens = numberOrZero(details?.cached_tokens) || numberOrZero(usage.cached_tokens);
   // prompt_tokens 包含 cached 部分，扣掉后剩下的才是非 cache 的 input
   const inputTokens = Math.max(0, promptTokens - cachedInputTokens);
-  // output_tokens_details.reasoning_tokens 已经是 output_tokens 的子集（breakdown），不需要额外累加
+  // OpenAI/Moonshot 等的 reasoning_tokens 是 completion_tokens/output_tokens 的子集（breakdown），不额外累加；
+  // 但 xAI Grok Chat Completions API 的 completion_tokens 不包含 reasoning_tokens 且按两者之和计费，
+  // 通过 total_tokens 校验避免上游未来变更口径时重复计费
+  const completionDetails =
+    (usage.completion_tokens_details as Record<string, unknown> | undefined) ??
+    (usage.output_tokens_details as Record<string, unknown> | undefined);
+  const reasoningTokens = numberOrZero(completionDetails?.reasoning_tokens);
+  const totalTokens = numberOrZero(usage.total_tokens);
+  const shouldAddReasoning =
+    Boolean(options?.includeSeparateReasoningTokens) &&
+    reasoningTokens > 0 &&
+    (totalTokens === 0 || totalTokens >= promptTokens + completionTokens + reasoningTokens);
+  const outputTokens = shouldAddReasoning ? completionTokens + reasoningTokens : completionTokens;
   // service_tier：chat.completion / responses 的顶层字段（stream chunk 同样携带），
   // 上游实际应用的档位（请求 fast 但上游降级时回显 default）才是计费依据
   const serviceTier = typeof source.service_tier === 'string' && source.service_tier ? source.service_tier : undefined;
-  return { model, inputTokens, cachedInputTokens, cacheWriteTokens: 0, outputTokens: completionTokens, serviceTier };
+  return { model, inputTokens, cachedInputTokens, cacheWriteTokens: 0, outputTokens, serviceTier };
 }
 
 function extractAnthropicUsage(data: Record<string, unknown>): UsageResult | null {

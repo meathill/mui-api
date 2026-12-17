@@ -93,4 +93,50 @@ describe('POST /v1/chat/completions —— xAI Grok（经 CF AI Gateway BYOK）'
       expect(userData?.balance).toBeCloseTo(9.9979, 4);
     });
   });
+
+  it('流式含 reasoning_tokens：将 reasoning_tokens 并入输出计费并允许扣成负数', async () => {
+    const userId = `test-grok-reasoning-bill-${Date.now()}`;
+    const billKey = await seedApiKey(userId, 0.02);
+
+    const sseChunks = [
+      'data: {"model":"grok-4.6","choices":[{"delta":{"content":"ok"}}]}\n\n',
+      'data: {"model":"grok-4.6","choices":[],"usage":{"prompt_tokens":10000,"completion_tokens":1000,"total_tokens":14000,"completion_tokens_details":{"reasoning_tokens":3000}}}\n\n',
+      'data: [DONE]\n\n',
+    ];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                for (const chunk of sseChunks) {
+                  controller.enqueue(new TextEncoder().encode(chunk));
+                }
+                controller.close();
+              },
+            }),
+            { headers: { 'Content-Type': 'text/event-stream' } },
+          ),
+      ),
+    );
+
+    const res = await SELF.fetch('http://localhost/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${billKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'grok-4.6', messages: [{ role: 'user', content: 'ping' }], stream: true }),
+    });
+
+    expect(res.status).toBe(200);
+    await res.text();
+
+    // grok-4.6 种子：input 2 / output 6（$ / 1M tokens），markup 1.05x
+    // input=10000 ($0.02) + output=(1000+3000)=4000 ($0.024) => cost = 0.044 * 1.05 = 0.0462
+    // 余额 0.02 - 0.0462 = -0.0262
+    await vi.waitFor(async () => {
+      const userData = await env.KV.get<{ balance: number }>(`user:${userId}`, 'json');
+      expect(userData?.balance).toBeCloseTo(-0.0262, 5);
+    });
+  });
 });

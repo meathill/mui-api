@@ -147,7 +147,10 @@ function extractChunkUsage(provider: string, data: Record<string, unknown>): Usa
   if (provider === 'google-ai-studio') {
     return extractGeminiUsage(data);
   }
-  // openai / workers-ai / moonshot / xiaomi-mimo / grok / deepseek / zai / qwen / minimax / meta / longcat / hy 同形
+  if (provider === 'grok') {
+    return extractOpenAIUsage(data, { includeSeparateReasoningTokens: true });
+  }
+  // openai / workers-ai / moonshot / xiaomi-mimo / deepseek / zai / qwen / minimax / meta / longcat / hy 同形
   // DeepSeek 经 OpenCode Go 劫持后仍为 OpenAI 兼容 SSE，最后 chunk 的 data.usage 或 choices[0].usage 均已由 extractOpenAIUsage 覆盖
   return extractOpenAIUsage(data);
 }

@@ -50,7 +50,7 @@ function createMockServices(
     } as unknown as KVService,
     walletService: {
       async deduct(_userId: string, amount: number) {
-        data = { ...data, balance: Math.max(0, data.balance - amount) };
+        data = { ...data, balance: data.balance - amount };
         return { data, metadata };
       },
       async consumeFreeQuota(_userId: string, amount: number) {

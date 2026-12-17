@@ -98,7 +98,8 @@ export class WalletDO {
   private async handleDeduct(userId: string, request: Request): Promise<Response> {
     const { amount } = (await request.json()) as AmountRequest;
     const result = await this.mutateExisting(userId, (data) => {
-      data.balance = Math.max(0, data.balance - amount);
+      // 允许扣成负数：KV 镜像存在最终一致性延迟，尾部并发/连续请求可能透支，欠费需如实记账并在下次充值自动抵扣
+      data.balance -= amount;
     });
     if (!result) {
       return Response.json(notFound, { status: 404 });

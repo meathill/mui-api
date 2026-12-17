@@ -145,13 +145,39 @@ describe('WalletDO', () => {
     expect(result.data?.balance).toBe(6);
   });
 
-  it('/deduct 下限为 0，不会扣成负数', async () => {
+  it('/deduct 允许扣成负数，后续 /add 自动抵扣欠费', async () => {
     const { durableObject, kv } = createDurableObject();
     await seedKvUser(kv, 'user-1', 5);
 
-    const result = await postJson<WalletResult>(durableObject, '/deduct', 'user-1', { amount: 10 });
+    const deducted = await postJson<WalletResult>(durableObject, '/deduct', 'user-1', { amount: 10 });
+    expect(deducted.data?.balance).toBe(-5);
+    expect(JSON.parse(kv.store.get('user:user-1')!.value).balance).toBe(-5);
 
-    expect(result.data?.balance).toBe(0);
+    const toppedUp = await postJson<WalletResult>(durableObject, '/add', 'user-1', { amount: 8 });
+    expect(toppedUp.data?.balance).toBe(3);
+    expect(JSON.parse(kv.store.get('user:user-1')!.value).balance).toBe(3);
+  });
+
+  it('预占期间普通扣费耗尽余额后，/settle-reservation 仍可扣成负数', async () => {
+    const { durableObject, kv } = createDurableObject();
+    await seedKvUser(kv, 'user-1', 5);
+
+    const reserved = await postJson<WalletResult>(durableObject, '/reserve', 'user-1', {
+      reservationId: 'video-overdraft',
+      amount: 4,
+      expiresAt: Date.now() + 60_000,
+    });
+    expect(reserved.reservation?.status).toBe('reserved');
+
+    const deducted = await postJson<WalletResult>(durableObject, '/deduct', 'user-1', { amount: 3 });
+    expect(deducted.data?.balance).toBe(2);
+
+    const settled = await postJson<WalletResult>(durableObject, '/settle-reservation', 'user-1', {
+      reservationId: 'video-overdraft',
+      amount: 4,
+    });
+    expect(settled.data?.balance).toBe(-2);
+    expect(JSON.parse(kv.store.get('user:user-1')!.value).balance).toBe(-2);
   });
 
   it('/deduct 对完全不存在的用户返回 404', async () => {

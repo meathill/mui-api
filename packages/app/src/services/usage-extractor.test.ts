@@ -191,6 +191,44 @@ describe('extractUsage', () => {
     });
   });
 
+  it('grok 非流式：completion_tokens 不含 reasoning_tokens 时并入 outputTokens', () => {
+    const data = {
+      model: 'grok-4.7',
+      usage: {
+        prompt_tokens: 85801,
+        completion_tokens: 438,
+        total_tokens: 89455,
+        prompt_tokens_details: { cached_tokens: 80896 },
+        completion_tokens_details: { reasoning_tokens: 3216 },
+      },
+    };
+    expect(extractUsage('grok', data)).toEqual({
+      model: 'grok-4.7',
+      inputTokens: 4905,
+      cachedInputTokens: 80896,
+      cacheWriteTokens: 0,
+      outputTokens: 3654,
+    });
+  });
+
+  it('grok 非流式：若 total_tokens 已与 prompt+completion 相等则不重复累加 reasoning_tokens', () => {
+    const data = {
+      model: 'grok-4.7',
+      usage: {
+        prompt_tokens: 1000,
+        completion_tokens: 500,
+        total_tokens: 1500,
+        completion_tokens_details: { reasoning_tokens: 200 },
+      },
+    };
+    expect(extractUsage('grok', data)).toEqual({
+      model: 'grok-4.7',
+      inputTokens: 1000,
+      outputTokens: 500,
+      ...zeroCache,
+    });
+  });
+
   it('grok-image 无 usage 字段时按模型价格换算内部 token', () => {
     const data = {
       model: 'grok-imagine-image',
@@ -376,6 +414,22 @@ describe('extractStreamUsage', () => {
     ]);
     const result = await extractStreamUsage('grok', response);
     expect(result).toEqual({ model: 'grok-4.3', inputTokens: 19, outputTokens: 27, ...zeroCache });
+  });
+
+  it('grok 流式：尾 chunk 的 reasoning_tokens 并入 outputTokens', async () => {
+    const response = createSSEResponse([
+      'data: {"model":"grok-4.7","choices":[{"delta":{"content":"Hi"}}]}\n\n',
+      'data: {"model":"grok-4.7","choices":[],"usage":{"prompt_tokens":91971,"completion_tokens":2315,"total_tokens":96682,"prompt_tokens_details":{"cached_tokens":85760},"completion_tokens_details":{"reasoning_tokens":2396}}}\n\n',
+      'data: [DONE]\n\n',
+    ]);
+    const result = await extractStreamUsage('grok', response);
+    expect(result).toEqual({
+      model: 'grok-4.7',
+      inputTokens: 6211,
+      cachedInputTokens: 85760,
+      cacheWriteTokens: 0,
+      outputTokens: 4711,
+    });
   });
 
   it('openai Responses API 流式：终态事件 response.completed 嵌套 usage', async () => {
